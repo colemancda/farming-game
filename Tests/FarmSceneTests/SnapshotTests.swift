@@ -46,4 +46,23 @@ struct SnapshotTests {
         scene.rucksack.show(scene.game)
         try render(scene, name: "rucksack")
     }
+
+    @Test func fallRain() throws {
+        var game = Game(seed: 4)
+        game.date = GameDate(season: .fall, day: 3)
+        game.weather = .rainy
+        let scene = FarmScene(game: game)
+        scene.saveURL = nil
+        try render(scene, name: "fall-rain")
+    }
+
+    @Test func winterSnowWithASickChicken() throws {
+        var game = Game(seed: 4)
+        game.date = GameDate(season: .winter, day: 10)
+        game.weather = .snowy
+        game.barn.animals[0].isSick = true
+        let scene = FarmScene(game: game)
+        scene.saveURL = nil
+        try render(scene, name: "winter-snow")
+    }
 }
