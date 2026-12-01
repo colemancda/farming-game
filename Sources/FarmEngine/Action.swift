@@ -16,6 +16,10 @@ public enum Action: Equatable, Sendable {
     /// Put down a sprinkler on the tile in front: soil with no crop on it,
     /// or grass in the field.
     case place(Item)
+    /// Milk the cow in front, with the milk pail (once a day per cow).
+    case milk
+    /// Put an egg from the rucksack in the incubator (facing the barn).
+    case incubate
     /// Buy something at the stall (facing it, 9:00 to 17:00); see
     /// `Game.offers` and `Game.price(of:)`.
     case buy(Offer)
@@ -46,6 +50,15 @@ public enum ActionError: Error, Equatable, Sendable {
     case barnFull
     /// That upgrade (or the barn extension) is already done.
     case alreadyDone
+    case noMilkPail
+    /// Not a cow that gives milk now, or milked already today.
+    case noMilk
+    case noIncubator
+    case incubatorBusy
+    case noEggs
+    /// No grown, healthy cow that isn't expecting is happy enough
+    /// (`Barn.breedingAffection`) for the vet.
+    case noCowReady
 }
 
 /// What an action (or the passing of time) caused, for the screen to show.
@@ -69,6 +82,11 @@ public enum Event: Equatable, Sendable {
     case petted(Animal)
     case bought(Offer, price: Price)
     case newAnimal(Animal)
+    case milked(Animal, Item)
+    case pickedUpEgg(at: Point)
+    case incubating
+    /// The vet's visit: this cow is expecting a calf.
+    case expecting(Animal)
     case fatigue(Fatigue)
     /// Out of stamina, or still up at 2:00: the day ends where the farmer
     /// stands.
