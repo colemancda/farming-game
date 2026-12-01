@@ -20,7 +20,7 @@ let package = Package(
         .target(
             name: "FarmScene",
             dependencies: ["FarmEngine"],
-            resources: [.copy("Art")]
+            resources: [.copy("Art"), .copy("Sounds")]
         ),
         .executableTarget(
             name: "FarmingGameApp",
