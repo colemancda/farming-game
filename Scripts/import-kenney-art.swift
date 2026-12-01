@@ -132,7 +132,61 @@ let buildings: [(String, [[(Pack, Int)?]])] = [
     ]),
 ]
 
+/// Icons for the rucksack and the HUD.
+let icons: [(String, Pack, Int)] = [
+    ("icon-tool-hoe", .town, 129),
+    ("icon-tool-watering-can", .farm, 84),
+    ("icon-tool-sickle", .farm, 88),
+    ("icon-tool-hammer", .town, 115),
+    ("icon-tool-axe", .farm, 87),
+    ("icon-fodder", .farm, 96),
+    ("icon-milk", .farm, 123),
+    ("icon-egg", .farm, 125),
+    ("icon-lumber", .town, 106),
+    ("icon-produce-carrot", .farm, 8),
+    ("icon-produce-turnip", .farm, 20),
+    ("icon-produce-corn", .farm, 32),
+    ("icon-produce-tomato", .farm, 44),
+]
+
+/// A picture already in the output folder (the crops drawn for the game).
+func existing(_ name: String) -> CGImage? {
+    let url = output.appendingPathComponent("\(name).png")
+    guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+    return CGImageSourceCreateImageAtIndex(source, 0, nil)
+}
+
+/// A seed bag: the sack with a small picture of the crop on it.
+func seedBag(showing crop: CGImage) -> CGImage {
+    let context = CGContext(
+        data: nil, width: tileSize, height: tileSize, bitsPerComponent: 8, bytesPerRow: 0,
+        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+    )!
+    context.interpolationQuality = .none
+    context.draw(tile(.farm, 74), in: CGRect(x: 0, y: 0, width: tileSize, height: tileSize))
+    context.draw(crop, in: CGRect(x: 4, y: 2, width: 8, height: 8))
+    return context.makeImage()!
+}
+
+/// The crop on each seed bag: Kenney's harvested crop where there is one,
+/// else the crop's ripe picture.
+let seedBagCrops: [(String, CGImage?)] = [
+    ("carrot", tile(.farm, 8)), ("turnip", tile(.farm, 20)), ("corn", tile(.farm, 32)), ("tomato", tile(.farm, 44)),
+    ("strawberry", tile(.farm, 78)), ("potato", existing("crop-ripe-potato")), ("melon", existing("crop-ripe-melon")),
+    ("eggplant", existing("crop-ripe-eggplant")), ("pumpkin", existing("crop-ripe-pumpkin")),
+]
+
 try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
 for (name, pack, number) in singles { save(tile(pack, number), as: name) }
 for (name, rows) in buildings { save(compose(rows), as: name) }
-print("wrote \(singles.count + buildings.count) pictures to \(output.path)")
+for (name, pack, number) in icons { save(tile(pack, number), as: name) }
+var bags = 0
+for (crop, image) in seedBagCrops {
+    guard let image else {
+        print("no picture of \(crop) yet: run shrink-art first; skipped its seed bag")
+        continue
+    }
+    save(seedBag(showing: image), as: "icon-seeds-\(crop)")
+    bags += 1
+}
+print("wrote \(singles.count + buildings.count + icons.count + bags) pictures to \(output.path)")
