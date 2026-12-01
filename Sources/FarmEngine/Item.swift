@@ -6,6 +6,8 @@ public enum Item: Equatable, Sendable, Codable {
     case fineProduce(Crop)
     /// Bought at the stall; placed on the farm.
     case sprinkler
+    /// For milking a cow once a day.
+    case milkPail
     /// A packet of seeds; sows one tile.
     case seeds(Crop)
     case egg
@@ -22,7 +24,7 @@ public enum Item: Equatable, Sendable, Codable {
         case .fineProduce(let crop): crop.sellPrice * 3 / 2
         case .egg: 50
         case .milk(let grade): grade.price
-        case .seeds, .fodder, .lumber, .sprinkler: nil
+        case .seeds, .fodder, .lumber, .sprinkler, .milkPail: nil
         }
     }
 
@@ -32,7 +34,7 @@ public enum Item: Equatable, Sendable, Codable {
         case .seeds(let crop): crop.seedPrice
         case .fodder: 15
         case .lumber: 40
-        case .produce, .fineProduce, .egg, .milk, .sprinkler: nil
+        case .produce, .fineProduce, .egg, .milk, .sprinkler, .milkPail: nil
         }
     }
 }
