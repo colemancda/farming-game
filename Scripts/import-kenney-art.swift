@@ -143,6 +143,7 @@ let icons: [(String, Pack, Int)] = [
     ("icon-milk", .farm, 123),
     ("icon-egg", .farm, 125),
     ("icon-lumber", .town, 106),
+    ("icon-milk-pail", .farm, 72),
     ("icon-produce-carrot", .farm, 8),
     ("icon-produce-turnip", .farm, 20),
     ("icon-produce-corn", .farm, 32),
