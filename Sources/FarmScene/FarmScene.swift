@@ -36,22 +36,34 @@ public final class FarmScene: SKScene {
     private var animalNodes: [Int: SKSpriteNode] = [:]
     private let shade = SKSpriteNode(color: .black, size: .zero)
     private let hud: HUD
+    var stallMenu: StallMenu
     private var hand: Hand = .tool(.hoe)
     private var lastUpdate: TimeInterval?
     private var timeBank: TimeInterval = 0
 
-    public init(seed: UInt64) {
-        game = Game(seed: seed)
+    /// Where the game saves itself each morning; `nil` to not save.
+    public var saveURL: URL? = SaveStore.url
+
+    /// A new farm.
+    public convenience init(seed: UInt64) {
+        self.init(game: Game(seed: seed))
+        hud.flash("A new farm. The field needs clearing: 1–5 tools, Space to use, E to interact.", seconds: 8)
+    }
+
+    /// Goes on with `game` (a saved one, usually).
+    public init(game: Game) {
+        self.game = game
         let ts = Self.tileSize
         let mapSize = CGSize(width: CGFloat(game.farm.width) * ts, height: CGFloat(game.farm.height) * ts)
         hud = HUD(width: mapSize.width)
+        stallMenu = StallMenu(width: mapSize.width * 0.8)
         super.init(size: CGSize(width: mapSize.width, height: mapSize.height + HUD.height))
         scaleMode = .aspectFit
         anchorPoint = .zero
         backgroundColor = .black
         build(mapSize: mapSize)
         redraw()
-        hud.flash("A new farm. The field needs clearing: 1–5 tools, Space to use, E to interact.", seconds: 8)
+        hud.flash("\(game.date.text). Welcome back.", seconds: 4)
     }
 
     @available(*, unavailable)
@@ -97,6 +109,10 @@ public final class FarmScene: SKScene {
         shade.zPosition = 10
         shade.alpha = 0
         world.addChild(shade)
+
+        stallMenu.position = CGPoint(x: mapSize.width / 2, y: mapSize.height - 40)
+        stallMenu.zPosition = 30
+        addChild(stallMenu)
 
         hud.position = CGPoint(x: 0, y: mapSize.height)
         hud.zPosition = 20
@@ -289,14 +305,23 @@ public final class FarmScene: SKScene {
 
     private func endDay() {
         let report = game.sleep()
-        hud.flash(report.text, seconds: 6)
+        var text = report.text
+        if let saveURL {
+            do {
+                try SaveStore.save(game, to: saveURL)
+                text += " · saved"
+            } catch {
+                text += " · could not save"
+            }
+        }
+        hud.flash(text, seconds: 6)
         if case .seeds(let crop) = hand, crop.season != game.date.season { hand = .tool(.hoe) }
         run(.sequence([.fadeAlpha(to: 0.6, duration: 0.15), .fadeAlpha(to: 1, duration: 0.6)]))
     }
 
     public override func update(_ currentTime: TimeInterval) {
         defer { lastUpdate = currentTime }
-        guard let last = lastUpdate else { return }
+        guard let last = lastUpdate, !stallMenu.isOpen else { return }
         timeBank += min(currentTime - last, 0.25)
         var minutes = 0
         while timeBank >= secondsPerGameMinute {
@@ -317,8 +342,50 @@ public final class FarmScene: SKScene {
         }
     }
 
+    /// E: the stall opens its menu; anything else is the engine's
+    /// `.interact`.
+    private func interact() {
+        if case .structure(.stall)? = game.farm.tile(at: game.player.target), !game.mustSleep {
+            guard game.isStallOpen else {
+                hud.flash(ActionError.stallClosed.message ?? "")
+                return
+            }
+            stallMenu.show(game)
+            return
+        }
+        perform(.interact)
+    }
+
+    private func buySelected() {
+        guard let offer = stallMenu.selectedOffer else { return }
+        perform(.buy(offer))
+        if game.isStallOpen { stallMenu.show(game) } else { stallMenu.close() }
+    }
+
     #if os(macOS)
+    /// Keys while the stall's menu is open.
+    private func stallKey(_ event: NSEvent) {
+        switch event.keyCode {
+        case 126: stallMenu.move(by: -1)
+        case 125: stallMenu.move(by: 1)
+        case 36, 76, 49: buySelected()   // Return, Enter, Space
+        case 53: stallMenu.close()       // Escape
+        default:
+            switch event.charactersIgnoringModifiers?.lowercased() {
+            case "w": stallMenu.move(by: -1)
+            case "s": stallMenu.move(by: 1)
+            case "e": buySelected()
+            case "q": stallMenu.close()
+            default: break
+            }
+        }
+    }
+
     public override func keyDown(with event: NSEvent) {
+        if stallMenu.isOpen {
+            stallKey(event)
+            return
+        }
         switch event.keyCode {
         case 123: perform(.walk(.left))
         case 124: perform(.walk(.right))
@@ -331,20 +398,13 @@ public final class FarmScene: SKScene {
             case "a": perform(.walk(.left))
             case "s": perform(.walk(.down))
             case "d": perform(.walk(.right))
-            case "e": perform(.interact)
+            case "e": interact()
             case "1": selectTool(.hoe)
             case "2": selectTool(.wateringCan)
             case "3": selectTool(.sickle)
             case "4": selectTool(.hammer)
             case "5": selectTool(.axe)
             case "6": nextSeeds()
-            case "b":
-                if case .seeds(let crop) = hand {
-                    perform(.buy(.seeds(crop)))
-                } else {
-                    hud.flash("Hold seeds (6) to buy that kind.")
-                }
-            case "f": perform(.buy(.fodder))
             default: super.keyDown(with: event)
             }
         }
