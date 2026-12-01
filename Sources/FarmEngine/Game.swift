@@ -49,6 +49,7 @@ public struct Game: Sendable, Codable {
         var inventory = Inventory()
         inventory.add(.seeds(.turnip), count: 6)
         inventory.add(.fodder, count: 6)
+        inventory.add(.milkPail)
         player = Player(
             position: farm.doorstep,
             facing: .down,
@@ -81,6 +82,8 @@ public struct Game: Sendable, Codable {
         case .interact: return try interact()
         case .buy(let offer): return try buy(offer)
         case .place(let item): return try place(item)
+        case .milk: return try milk()
+        case .incubate: return try incubate()
         }
     }
 
