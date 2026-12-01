@@ -2,6 +2,8 @@
 public struct FieldNight: Equatable, Sendable {
     public var cropsGrew = 0
     public var cropsWithered = 0
+    /// Crops that went without water this night (they won't be fine).
+    public var cropsThirsty = 0
     public var weedsSprouted = 0
     /// Empty, dry soil that went back to grass.
     public var soilLost = 0
@@ -11,12 +13,14 @@ extension FarmMap {
     /// The field overnight, in this order for every tile:
     ///
     /// 1. A crop on watered soil grows one day — if it is in season `today`
-    ///    and not ripe yet. Unwatered crops just wait; they never die of
-    ///    thirst.
+    ///    (or in the greenhouse) and not ripe yet. Unwatered crops just wait;
+    ///    they never die of thirst, but a dry night costs them their chance
+    ///    to ripen fine (`Planting.dryNights`).
     /// 2. A crop that is not of `tomorrow`'s season withers (so on the last
-    ///    night of a season every crop of that season withers).
+    ///    night of a season every crop of that season withers) — except in
+    ///    the greenhouse.
     /// 3. Empty soil that was left dry has a 1 in 10 chance to go back to
-    ///    grass.
+    ///    grass (never in the greenhouse).
     /// 4. The soil dries.
     /// 5. Outside winter, each grass tile of the field has a 2 % chance to
     ///    sprout weeds.
@@ -25,17 +29,22 @@ extension FarmMap {
         for index in tiles.indices {
             switch tiles[index] {
             case .soil(var soil):
+                let indoors = isInGreenhouse(point(atIndex: index))
                 if var planting = soil.planting {
-                    if soil.isWatered && !planting.isWithered && !planting.isRipe && planting.crop.season == today {
+                    let growing = !planting.isWithered && !planting.isRipe && (planting.crop.season == today || indoors)
+                    if growing && soil.isWatered {
                         planting.daysGrown += 1
                         report.cropsGrew += 1
+                    } else if growing {
+                        planting.dryNights += 1
+                        report.cropsThirsty += 1
                     }
-                    if !planting.isWithered && planting.crop.season != tomorrow {
+                    if !indoors && !planting.isWithered && planting.crop.season != tomorrow {
                         planting.isWithered = true
                         report.cropsWithered += 1
                     }
                     soil.planting = planting
-                } else if !soil.isWatered && dice.chance(percent: 10) {
+                } else if !indoors && !soil.isWatered && dice.chance(percent: 10) {
                     tiles[index] = .grass
                     report.soilLost += 1
                     continue
@@ -54,9 +63,10 @@ extension FarmMap {
         return report
     }
 
-    /// Rain in the morning: every tile of soil is watered.
+    /// Rain in the morning: every tile of soil outdoors is watered (the
+    /// greenhouse has a roof).
     mutating func waterAllSoil() {
-        for index in tiles.indices {
+        for index in tiles.indices where !isInGreenhouse(point(atIndex: index)) {
             if case .soil(var soil) = tiles[index] {
                 soil.isWatered = true
                 tiles[index] = .soil(soil)
@@ -64,11 +74,11 @@ extension FarmMap {
         }
     }
 
-    /// A storm: each crop that is not ripe has a 15 % chance to be washed
-    /// away. Returns how many were lost.
+    /// A storm: each crop outdoors that is not ripe has a 15 % chance to be
+    /// washed away. Returns how many were lost.
     mutating func stormDamage(dice: inout Dice) -> Int {
         var lost = 0
-        for index in tiles.indices {
+        for index in tiles.indices where !isInGreenhouse(point(atIndex: index)) {
             if case .soil(var soil) = tiles[index], let planting = soil.planting, !planting.isRipe,
                dice.chance(percent: 15)
             {
@@ -78,5 +88,27 @@ extension FarmMap {
             }
         }
         return lost
+    }
+}
+
+extension FarmMap {
+    /// Every sprinkler waters the soil on the eight tiles around it.
+    /// Returns how many tiles it watered that were dry.
+    mutating func runSprinklers() -> Int {
+        var watered = 0
+        for index in tiles.indices where tiles[index] == .sprinkler {
+            let center = point(atIndex: index)
+            for dy in -1...1 {
+                for dx in -1...1 where dx != 0 || dy != 0 {
+                    let around = Point(center.x + dx, center.y + dy)
+                    if case .soil(var soil)? = tile(at: around), !soil.isWatered {
+                        soil.isWatered = true
+                        set(.soil(soil), at: around)
+                        watered += 1
+                    }
+                }
+            }
+        }
+        return watered
     }
 }
