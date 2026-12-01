@@ -88,6 +88,18 @@ public struct Planting: Equatable, Sendable, Codable {
     public internal(set) var daysGrown: Int = 0
     /// Withered crops never grow again; the sickle or the hoe clears them.
     public internal(set) var isWithered = false
+    /// Saved only when there were some (older saves have none).
+    private var storedDryNights: Int?
+
+    /// Nights it could have grown but its soil was dry. A crop that ripens
+    /// with none is fine (★) and sells for half again as much.
+    public internal(set) var dryNights: Int {
+        get { storedDryNights ?? 0 }
+        set { storedDryNights = newValue == 0 ? nil : newValue }
+    }
+
+    /// Ripe, and never went a night without water.
+    public var isFine: Bool { isRipe && dryNights == 0 }
 
     public init(crop: Crop) {
         self.crop = crop
@@ -110,6 +122,7 @@ public struct Planting: Equatable, Sendable, Codable {
     mutating func harvest() -> Bool {
         guard let regrow = crop.regrowDays else { return false }
         daysGrown = crop.daysToRipen - regrow
+        dryNights = 0
         return true
     }
 }
