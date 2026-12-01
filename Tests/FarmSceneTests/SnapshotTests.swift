@@ -65,4 +65,25 @@ struct SnapshotTests {
         scene.saveURL = nil
         try render(scene, name: "winter-snow")
     }
+
+    @Test func greenhouseSprinklerAndTheYear() throws {
+        var game = Game(seed: 4)
+        game.farm.buildGreenhouse()
+        game.farm.set(.soil(Soil(isWatered: true, planting: Planting(crop: .tomato))), at: Point(18, 12))
+        game.farm.set(.sprinkler, at: Point(8, 10))
+        for point in [Point(7, 9), Point(8, 9), Point(9, 9), Point(7, 10), Point(9, 10), Point(7, 11), Point(8, 11), Point(9, 11)] {
+            game.farm.set(.soil(Soil(isWatered: true)), at: point)
+        }
+        let scene = FarmScene(game: game)
+        scene.saveURL = nil
+        var tally = YearTally(year: 1)
+        tally.shipped = 214
+        tally.earned = 18_350
+        tally.harvested = 260
+        tally.fineHarvests = 171
+        tally.animalProducts = 302
+        tally.purchases = 41
+        scene.yearPanel.show(tally)
+        try render(scene, name: "greenhouse-year")
+    }
 }
