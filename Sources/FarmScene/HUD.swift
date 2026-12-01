@@ -11,6 +11,7 @@ final class HUD: SKNode {
     private let statusLabel = HUD.label()
     private let handLabel = HUD.label()
     private let messageLabel = HUD.label()
+    private let handIcon = SKSpriteNode(color: .clear, size: CGSize(width: 20, height: 20))
     private let staminaBack = SKSpriteNode(color: SKColor(white: 0.2, alpha: 1), size: CGSize(width: 120, height: 10))
     private let staminaBar = SKSpriteNode(color: .green, size: CGSize(width: 120, height: 10))
     private var messageGeneration = 0
@@ -25,7 +26,9 @@ final class HUD: SKNode {
         dateLabel.position = CGPoint(x: 10, y: 44)
         statusLabel.position = CGPoint(x: width - 140, y: 44)
         statusLabel.horizontalAlignmentMode = .right
-        handLabel.position = CGPoint(x: 10, y: 26)
+        handLabel.position = CGPoint(x: 34, y: 26)
+        handIcon.position = CGPoint(x: 18, y: 31)
+        addChild(handIcon)
         messageLabel.position = CGPoint(x: 10, y: 8)
         messageLabel.fontColor = SKColor(red: 1, green: 0.9, blue: 0.55, alpha: 1)
         for label in [dateLabel, statusLabel, handLabel, messageLabel] { addChild(label) }
@@ -50,7 +53,9 @@ final class HUD: SKNode {
         return label
     }
 
-    func update(game: Game, hand: String) {
+    func update(game: Game, hand: String, handIcon icon: SKTexture? = nil) {
+        handIcon.texture = icon
+        handIcon.isHidden = icon == nil
         let festival = Festival.on(game.date).map { "   \($0.name)" } ?? ""
         dateLabel.text = "\(game.date.text)   \(game.clock.text)   \(game.weather.name) (tomorrow: \(game.forecast.name))\(festival)"
         statusLabel.text = "\(game.player.money)G"
@@ -63,7 +68,7 @@ final class HUD: SKNode {
         case .weary, .exhausted: .red
         }
         let player = game.player
-        handLabel.text = "In hand: \(hand)   Water: \(player.water)/\(player.waterCapacity)   Lumber: \(player.inventory.count(of: .lumber))"
+        handLabel.text = "\(hand)   Water: \(player.water)/\(player.waterCapacity)   Lumber: \(player.inventory.count(of: .lumber))"
     }
 
     /// Shows `text` for a few seconds.
