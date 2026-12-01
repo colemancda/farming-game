@@ -256,6 +256,45 @@ public final class FarmScene: SKScene {
         }
         if game.weather == .rainy || game.weather == .stormy { dark = max(dark, 0.2) }
         shade.alpha = CGFloat(dark)
+        sound.setMusicVolume(minutes >= 20 * 60 ? 0.18 : 0.35)
+    }
+
+    // MARK: Sounds
+
+    private let sound = SoundBoard.shared
+
+    public override func didMove(to view: SKView) {
+        sound.startMusic()
+    }
+
+    private static func soundName(_ tool: Tool) -> String {
+        switch tool {
+        case .hoe: "hoe"
+        case .wateringCan: "watering-can"
+        case .sickle: "sickle"
+        case .hammer: "hammer"
+        case .axe: "axe"
+        }
+    }
+
+    /// The sound an event makes, and how loud, if any. Tool swings have
+    /// their own sound (see `perform`), so tilling, watering and clearing
+    /// make none here.
+    private static func sound(for event: Event) -> (String, Float)? {
+        switch event {
+        case .moved: ("step-\(Int.random(in: 1...3))", 0.25)
+        case .received(.lumber, _): ("stump-falls", 0.8)
+        case .sowed: ("sow", 0.6)
+        case .harvested: ("harvest", 0.8)
+        case .refilledCan: ("refill", 0.7)
+        case .shipped, .bought: ("coins", 0.8)
+        case .fedAnimals, .collected: ("collect", 0.7)
+        case .petted: ("pet", 0.6)
+        case .newAnimal: ("new-animal", 0.7)
+        case .passedOut: ("passed-out", 0.9)
+        case .wentToBed: ("door", 0.8)
+        default: nil
+        }
     }
 
     private var handText: String {
@@ -270,11 +309,16 @@ public final class FarmScene: SKScene {
     private func perform(_ action: Action) {
         do throws(ActionError) {
             let events = try game.perform(action)
+            if case .use(let tool) = action { sound.play(Self.soundName(tool), volume: 0.7) }
             for event in events {
                 if let message = event.message { hud.flash(message) }
+                if let (name, volume) = Self.sound(for: event) { sound.play(name, volume: volume) }
             }
         } catch {
-            if let message = error.message { hud.flash(message) }
+            if let message = error.message {
+                hud.flash(message)
+                sound.play("error", volume: 0.5)
+            }
         }
         if game.mustSleep { endDay() }
         redraw()
@@ -305,6 +349,7 @@ public final class FarmScene: SKScene {
 
     private func endDay() {
         let report = game.sleep()
+        sound.play("new-day", volume: 0.6)
         var text = report.text
         if let saveURL {
             do {
@@ -351,9 +396,20 @@ public final class FarmScene: SKScene {
                 return
             }
             stallMenu.show(game)
+            sound.play("menu-move", volume: 0.5)
             return
         }
         perform(.interact)
+    }
+
+    private func moveInStall(by delta: Int) {
+        stallMenu.move(by: delta)
+        sound.play("menu-move", volume: 0.4)
+    }
+
+    private func closeStall() {
+        stallMenu.close()
+        sound.play("menu-close", volume: 0.5)
     }
 
     private func buySelected() {
@@ -366,16 +422,16 @@ public final class FarmScene: SKScene {
     /// Keys while the stall's menu is open.
     private func stallKey(_ event: NSEvent) {
         switch event.keyCode {
-        case 126: stallMenu.move(by: -1)
-        case 125: stallMenu.move(by: 1)
+        case 126: moveInStall(by: -1)
+        case 125: moveInStall(by: 1)
         case 36, 76, 49: buySelected()   // Return, Enter, Space
-        case 53: stallMenu.close()       // Escape
+        case 53: closeStall()            // Escape
         default:
             switch event.charactersIgnoringModifiers?.lowercased() {
-            case "w": stallMenu.move(by: -1)
-            case "s": stallMenu.move(by: 1)
+            case "w": moveInStall(by: -1)
+            case "s": moveInStall(by: 1)
             case "e": buySelected()
-            case "q": stallMenu.close()
+            case "q": closeStall()
             default: break
             }
         }
