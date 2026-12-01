@@ -27,3 +27,7 @@ back and side views, potato, melon, eggplant, pumpkin) are drawn large in
 | `barn` | | 5 × 3 |
 | `stall` | | 2 × 2 |
 | `shipping-bin` | | 1 × 1 |
+| `icon-tool-<tool>` (`hoe`, `watering-can`, `sickle`, `hammer`, `axe`) | the tool in hand and in the rucksack | 1 × 1 |
+| `icon-produce-<crop>` | a harvested crop (else its `crop-ripe-<crop>`) | 1 × 1 |
+| `icon-seeds-<crop>` | a seed bag: the sack with the crop on it | 1 × 1 |
+| `icon-egg`, `icon-milk`, `icon-fodder`, `icon-lumber` | rucksack items | 1 × 1 |
