@@ -23,6 +23,7 @@ extension Game {
     /// | hammer | stone              | grass                          |
     /// | axe    | a stump            | one blow; the last gives lumber |
     mutating func use(_ tool: Tool) throws(ActionError) -> [Event] {
+        if tool == .sickle && player.isUpgraded(.sickle) { return try sweep() }
         let target = player.target
         guard let tile = farm.tile(at: target) else { throw .nothingHappens }
         var events: [Event]
@@ -43,8 +44,8 @@ extension Game {
             player.water -= 1
             events = [.watered(target)]
         case (.wateringCan, .water):
-            guard player.water < Player.canCapacity else { throw .nothingHappens }
-            player.water = Player.canCapacity
+            guard player.water < player.waterCapacity else { throw .nothingHappens }
+            player.water = player.waterCapacity
             events = [.refilledCan]
         case (.sickle, .weeds):
             farm.set(.grass, at: target)
@@ -53,8 +54,9 @@ extension Game {
             farm.set(.grass, at: target)
             events = [.cleared(target)]
         case (.axe, .stump(let hitsLeft)):
-            if hitsLeft > 1 {
-                farm.set(.stump(hitsLeft: hitsLeft - 1), at: target)
+            let blow = player.isUpgraded(.axe) ? 2 : 1
+            if hitsLeft > blow {
+                farm.set(.stump(hitsLeft: hitsLeft - blow), at: target)
                 events = [.chopped(target)]
             } else {
                 farm.set(.grass, at: target)
@@ -64,7 +66,31 @@ extension Game {
         default:
             throw .nothingHappens
         }
-        return events + spendStamina(tool.staminaCost)
+        return events + spendStamina(player.staminaCost(of: tool))
+    }
+
+    /// The upgraded sickle: the tile in front and the two beside it (across
+    /// the way the farmer faces). Weeds are cut and withered crops cleared;
+    /// growing crops are left alone. One swing's stamina if anything was
+    /// cut.
+    mutating func sweep() throws(ActionError) -> [Event] {
+        let target = player.target
+        let across: [Direction] = (player.facing == .up || player.facing == .down) ? [.left, .right] : [.up, .down]
+        var events: [Event] = []
+        for point in [target, target.moved(across[0]), target.moved(across[1])] {
+            switch farm.tile(at: point) {
+            case .weeds?:
+                farm.set(.grass, at: point)
+                events.append(.cleared(point))
+            case .soil(let soil)? where soil.planting?.isWithered == true:
+                farm.set(.soil(Soil(isWatered: soil.isWatered)), at: point)
+                events.append(.cleared(point))
+            default:
+                break
+            }
+        }
+        guard !events.isEmpty else { throw .nothingHappens }
+        return events + spendStamina(player.staminaCost(of: .sickle))
     }
 
     /// Seeds on empty soil, in their season. Sowing costs no stamina.
@@ -94,8 +120,8 @@ extension Game {
             player.inventory.add(.produce(planting.crop))
             return [.harvested(planting.crop, at: target)]
         case .water:
-            guard player.water < Player.canCapacity else { throw .nothingHappens }
-            player.water = Player.canCapacity
+            guard player.water < player.waterCapacity else { throw .nothingHappens }
+            player.water = player.waterCapacity
             return [.refilledCan]
         case .structure(.house):
             mustSleep = true
@@ -124,17 +150,6 @@ extension Game {
         default:
             throw .nothingHappens
         }
-    }
-
-    mutating func buy(_ item: Item) throws(ActionError) -> [Event] {
-        guard case .structure(.stall)? = farm.tile(at: player.target) else { throw .notAtStall }
-        guard isStallOpen else { throw .stallClosed }
-        guard let price = item.stallPrice else { throw .nothingHappens }
-        if case .seeds(let crop) = item, crop.season != date.season { throw .outOfSeason }
-        guard player.money >= price else { throw .notEnoughMoney }
-        player.money -= price
-        player.inventory.add(item)
-        return [.bought(item, price: price)]
     }
 
     /// Spends stamina; at zero the farmer passes out and the day is over.
