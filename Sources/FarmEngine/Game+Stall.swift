@@ -8,6 +8,10 @@ public enum Offer: Equatable, Sendable {
     case animal(Species)
     /// Room for four more animals (from 4 to 8); once.
     case barnExtension
+    /// One sprinkler, to place on the farm.
+    case sprinkler
+    /// The greenhouse, on its site below the pen; once.
+    case greenhouse
 }
 
 /// What an offer costs: money, and for building work, lumber.
@@ -26,17 +30,22 @@ extension Game {
     public static let barnCapacity = (standard: 4, extended: 8)
 
     /// What the stall sells today, in the order it lists them: the
-    /// season's seeds, fodder, lumber, the tool upgrades not bought yet,
-    /// animals, and the barn extension until it is built.
+    /// season's seeds (every season's once there is a greenhouse), fodder,
+    /// lumber, the tool upgrades not bought yet, animals, sprinklers, and
+    /// the barn extension and the greenhouse until they are built.
     public var offers: [Offer] {
         var offers: [Offer] = []
-        for crop in Crop.allCases where crop.season == date.season { offers.append(.item(.seeds(crop))) }
+        for crop in Crop.allCases where crop.season == date.season || farm.hasGreenhouse {
+            offers.append(.item(.seeds(crop)))
+        }
         offers.append(.item(.fodder))
         offers.append(.item(.lumber))
         for tool in Tool.allCases where !player.isUpgraded(tool) { offers.append(.upgrade(tool)) }
         offers.append(.animal(.chicken))
         offers.append(.animal(.cow))
+        offers.append(.sprinkler)
         if barn.capacity < Self.barnCapacity.extended { offers.append(.barnExtension) }
+        if !farm.hasGreenhouse { offers.append(.greenhouse) }
         return offers
     }
 
@@ -53,6 +62,10 @@ extension Game {
             return Price(money: 1500)
         case .barnExtension:
             return Price(money: 1000, lumber: 20)
+        case .sprinkler:
+            return Price(money: 200, lumber: 4)
+        case .greenhouse:
+            return Price(money: 2500, lumber: 30)
         }
     }
 
@@ -65,11 +78,13 @@ extension Game {
         // What would make the purchase pointless, checked before paying.
         var newAnimalSpot: Point?
         switch offer {
-        case .item(.seeds(let crop)) where crop.season != date.season:
+        case .item(.seeds(let crop)) where crop.season != date.season && !farm.hasGreenhouse:
             throw .outOfSeason
         case .upgrade(let tool) where player.isUpgraded(tool):
             throw .alreadyDone
         case .barnExtension where barn.capacity >= Self.barnCapacity.extended:
+            throw .alreadyDone
+        case .greenhouse where farm.hasGreenhouse:
             throw .alreadyDone
         case .animal:
             guard barn.animals.count < barn.capacity, let spot = barn.freeSpot(in: farm.pen) else { throw .barnFull }
@@ -81,6 +96,7 @@ extension Game {
         guard player.inventory.count(of: .lumber) >= price.lumber else { throw .notEnoughLumber }
         player.money -= price.money
         player.inventory.remove(.lumber, count: price.lumber)
+        year.purchases += 1
 
         switch offer {
         case .item(let item):
@@ -93,6 +109,10 @@ extension Game {
             return [.bought(offer, price: price), .newAnimal(animal)]
         case .barnExtension:
             barn.capacity = Self.barnCapacity.extended
+        case .sprinkler:
+            player.inventory.add(.sprinkler)
+        case .greenhouse:
+            farm.buildGreenhouse()
         }
         return [.bought(offer, price: price)]
     }
