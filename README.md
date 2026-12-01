@@ -24,6 +24,7 @@ swift test                 # the rules, as tests
 | E | interact: harvest, refill the can at the pond, pet an animal, feed and collect at the barn, ship at the bin, open the stall's menu, go to bed at the house |
 | 1 – 5 | hoe, watering can, sickle, hammer, axe |
 | 6 | seeds (press again for the next kind in season) |
+| I | the rucksack: your tools (★ upgraded) and everything you carry |
 | ↑ ↓, Enter, Esc | in the stall's menu: choose, buy, close |
 
 ## What there is to buy
