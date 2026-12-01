@@ -104,6 +104,32 @@ func modeScale(_ img: CGImage, from rect: CGRect, into box: CGRect, canvas: Int)
     return out.makeImage()!
 }
 
+/// CHROMA=00FF00 (or FF00FF…): pictures drawn on a flat color made
+/// transparent — for subjects with white in them, which background removal
+/// would eat.
+let chroma: (Int, Int, Int)? = ProcessInfo.processInfo.environment["CHROMA"].flatMap { hex in
+    guard hex.count == 6, let v = Int(hex, radix: 16) else { return nil }
+    return ((v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF)
+}
+
+/// Every pixel near the chroma color becomes transparent; pixels that
+/// lean toward it (anti-aliased edges) are dropped too.
+func keyed(_ img: CGImage) -> CGImage {
+    guard let (kr, kg, kb) = chroma else { return img }
+    let (context, p) = rgba(img)
+    defer { withExtendedLifetime(context) {} }
+    for i in 0..<(img.width * img.height) {
+        let r = Int(p[i * 4]), g = Int(p[i * 4 + 1]), b = Int(p[i * 4 + 2])
+        let distance = abs(r - kr) + abs(g - kg) + abs(b - kb)
+        // strongly the key's hue: the key channels high, the others low
+        let lean = (kr > 128 ? r : -r) + (kg > 128 ? g : -g) + (kb > 128 ? b : -b)
+        if distance < 150 || lean > (kr + kg + kb) - 120 {
+            p[i * 4] = 0; p[i * 4 + 1] = 0; p[i * 4 + 2] = 0; p[i * 4 + 3] = 0
+        }
+    }
+    return context.makeImage()!
+}
+
 func pixelate(_ img: CGImage) -> CGImage {
     let n = CGFloat(target)
     if full {
@@ -128,7 +154,7 @@ sheet.setFillColor(CGColor(red: 0.45, green: 0.75, blue: 0.4, alpha: 1))
 sheet.fill(CGRect(x: 0, y: 0, width: sheet.width, height: sheet.height))
 sheet.interpolationQuality = .none
 for (i, name) in names.enumerated() {
-    let src = load("\(inDir)/\(name).png")
+    let src = keyed(load("\(inDir)/\(name).png"))
     let px = pixelate(src)
     save(px, "\(outDir)/\(name).png")
     let x = i * (cell * 2 + gap * 3) + gap
