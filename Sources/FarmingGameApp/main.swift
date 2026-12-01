@@ -3,14 +3,16 @@ import AppKit
 import FarmScene
 import SpriteKit
 
-/// A window with the farm in it.
+/// A window with the farm in it. The saved farm is opened if there is one;
+/// "New Farm…" (⌘N) starts over.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var window: NSWindow?
+    private var view: SKView?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let seed = UInt64(Date().timeIntervalSince1970 * 1000)
-        let scene = FarmScene(seed: seed)
+        NSApp.mainMenu = makeMenu()
+        let scene = SaveStore.load().map { FarmScene(game: $0) } ?? Self.newFarm()
         let size = CGSize(width: scene.size.width * 1.5, height: scene.size.height * 1.5)
         let view = SKView(frame: CGRect(origin: .zero, size: size))
         view.ignoresSiblingOrder = true
@@ -30,10 +32,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.makeFirstResponder(view)
         NSApp.activate(ignoringOtherApps: true)
         self.window = window
+        self.view = view
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         true
+    }
+
+    private static func newFarm() -> FarmScene {
+        FarmScene(seed: UInt64(Date().timeIntervalSince1970 * 1000))
+    }
+
+    @objc private func startNewFarm(_ sender: Any?) {
+        let alert = NSAlert()
+        alert.messageText = "Start a new farm?"
+        alert.informativeText = "The farm you have now will be lost."
+        alert.addButton(withTitle: "New Farm")
+        alert.addButton(withTitle: "Cancel")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        SaveStore.delete()
+        view?.presentScene(Self.newFarm())
+        window?.makeFirstResponder(view)
+    }
+
+    private func makeMenu() -> NSMenu {
+        let menu = NSMenu()
+        let appItem = NSMenuItem()
+        menu.addItem(appItem)
+        let appMenu = NSMenu()
+        appMenu.addItem(withTitle: "About Farming Game",
+                        action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Quit Farming Game", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appItem.submenu = appMenu
+
+        let fileItem = NSMenuItem()
+        menu.addItem(fileItem)
+        let fileMenu = NSMenu(title: "Farm")
+        let newItem = fileMenu.addItem(withTitle: "New Farm…", action: #selector(startNewFarm(_:)), keyEquivalent: "n")
+        newItem.target = self
+        fileMenu.addItem(withTitle: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        fileItem.submenu = fileMenu
+        return menu
     }
 }
 
