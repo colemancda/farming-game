@@ -161,6 +161,24 @@ enum Placeholder {
                 let color = i % 2 == 0 ? rgb(0.9, 0.3, 0.3) : rgb(0.98, 0.95, 0.9)
                 fill(c, color, CGRect(x: CGFloat(i) * w / 8, y: h * 0.55, width: w / 8, height: h * 0.4))
             }
+        case "sprinkler":
+            oval(c, rgb(0, 0, 0, 0.25), CGRect(x: 8, y: 4, width: 16, height: 6))
+            fill(c, rgb(0.55, 0.58, 0.62), CGRect(x: 14, y: 7, width: 4, height: 12))
+            oval(c, rgb(0.7, 0.74, 0.78), CGRect(x: 9, y: 16, width: 14, height: 8))
+            oval(c, rgb(0.35, 0.55, 0.85), CGRect(x: 13, y: 19, width: 6, height: 3))
+            for (x, y) in [(5, 24), (26, 24), (8, 28), (23, 28), (16, 29)] {
+                fill(c, rgb(0.5, 0.75, 1), CGRect(x: x, y: y, width: 2, height: 2))
+            }
+        case "greenhouse-wall":
+            fill(c, rgb(0.62, 0.8, 0.85, 0.85), all)
+            fill(c, rgb(0.85, 0.95, 0.97, 0.9), CGRect(x: 4, y: 18, width: 8, height: 8))
+            c.setFillColor(rgb(0.93, 0.94, 0.92))
+            c.fill(CGRect(x: 0, y: 0, width: w, height: 2))
+            c.fill(CGRect(x: 0, y: h - 2, width: w, height: 2))
+            c.fill(CGRect(x: 0, y: 0, width: 2, height: h))
+            c.fill(CGRect(x: w - 2, y: 0, width: 2, height: h))
+            c.fill(CGRect(x: w / 2 - 1, y: 0, width: 2, height: h))
+            c.fill(CGRect(x: 0, y: h / 2 - 1, width: w, height: 2))
         default:
             fill(c, rgb(1, 0, 1), all)
         }
