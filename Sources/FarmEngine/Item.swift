@@ -1,5 +1,5 @@
 /// Things the farmer carries in the rucksack.
-public enum Item: Equatable, Sendable {
+public enum Item: Equatable, Sendable, Codable {
     /// A harvested crop.
     case produce(Crop)
     /// A packet of seeds; sows one tile.
@@ -26,13 +26,14 @@ public enum Item: Equatable, Sendable {
         switch self {
         case .seeds(let crop): crop.seedPrice
         case .fodder: 15
-        case .produce, .egg, .milk, .lumber: nil
+        case .lumber: 40
+        case .produce, .egg, .milk: nil
         }
     }
 }
 
 /// Milk is better the happier the cow (`Animal.affection`).
-public enum MilkGrade: Int, Comparable, Sendable {
+public enum MilkGrade: Int, Comparable, Sendable, Codable {
     case small, medium, large
 
     public var price: Int {
@@ -55,7 +56,7 @@ public enum MilkGrade: Int, Comparable, Sendable {
 }
 
 /// Some number of one item.
-public struct ItemStack: Equatable, Sendable {
+public struct ItemStack: Equatable, Sendable, Codable {
     public let item: Item
     public internal(set) var count: Int
 
@@ -66,7 +67,7 @@ public struct ItemStack: Equatable, Sendable {
 }
 
 /// The rucksack: stacks of items, in the order they were first picked up.
-public struct Inventory: Equatable, Sendable {
+public struct Inventory: Equatable, Sendable, Codable {
     public private(set) var stacks: [ItemStack] = []
 
     public init() {}
