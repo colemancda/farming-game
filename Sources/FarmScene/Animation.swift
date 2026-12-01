@@ -33,6 +33,23 @@ final class Actor {
 
     var isPosing: Bool { body.action(forKey: "pose") != nil }
 
+    private var heart: SKLabelNode?
+
+    /// A small heart floating above (an expecting cow).
+    func showHeart(_ shown: Bool) {
+        if shown, heart == nil {
+            let heart = SKLabelNode(text: "♥")
+            heart.fontName = "Menlo-Bold"
+            heart.fontSize = 11
+            heart.fontColor = SKColor(red: 0.95, green: 0.35, blue: 0.5, alpha: 1)
+            heart.position = CGPoint(x: 0, y: body.size.height / 2 + 1)
+            heart.run(.repeatForever(.sequence([.moveBy(x: 0, y: 2, duration: 0.6), .moveBy(x: 0, y: -2, duration: 0.6)])))
+            node.addChild(heart)
+            self.heart = heart
+        }
+        heart?.isHidden = !shown
+    }
+
     /// A slow breath in place, starting at a random point so a pen of
     /// animals doesn't bob in step.
     func idle(amount: CGFloat = 0.04, period: TimeInterval = 1.4) {
