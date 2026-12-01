@@ -150,13 +150,14 @@ extension Event {
 }
 
 extension DayReport {
-    var text: String {
+    /// The morning's summary; `waiting` is what the animals made.
+    func text(waiting: [Item]) -> String {
         var parts = ["\(date.text) · \(weather.name)"]
         if earnings > 0 { parts.append("earned \(earnings)G") }
         if field.cropsGrew > 0 { parts.append("\(field.cropsGrew) crops grew") }
         if field.cropsWithered > 0 { parts.append("\(field.cropsWithered) withered") }
         if stormLosses > 0 { parts.append("the storm took \(stormLosses)") }
-        if barn.products > 0 { parts.append("\(barn.products) waiting in the barn") }
+        if !waiting.isEmpty { parts.append("\(Item.list(waiting)) waiting at the barn") }
         if barn.fellSick > 0 { parts.append("\(barn.fellSick) animal(s) fell sick") }
         parts.append("tomorrow: \(forecast.name)")
         return parts.joined(separator: " · ")
@@ -216,5 +217,42 @@ extension Offer {
 extension Price {
     var text: String {
         lumber > 0 ? "\(money)G + \(lumber) lumber" : "\(money)G"
+    }
+}
+
+extension Tool {
+    var iconName: String { "icon-\(artName)" }
+}
+
+extension Item {
+    /// The icon, most specific first (`ArtBook.firstAvailable` picks).
+    var iconNames: [String] {
+        switch self {
+        case .produce(let crop): ["icon-produce-\(crop.name)", "crop-ripe-\(crop.name)"]
+        case .seeds(let crop): ["icon-seeds-\(crop.name)", "crop-seed"]
+        case .egg: ["icon-egg"]
+        case .milk: ["icon-milk"]
+        case .fodder: ["icon-fodder"]
+        case .lumber: ["icon-lumber"]
+        }
+    }
+
+    /// "2 eggs and 1 large milk": items counted by kind.
+    static func list(_ items: [Item]) -> String {
+        var kinds: [(Item, Int)] = []
+        for item in items {
+            if let index = kinds.firstIndex(where: { $0.0 == item }) {
+                kinds[index].1 += 1
+            } else {
+                kinds.append((item, 1))
+            }
+        }
+        let words = kinds.map { item, count in
+            let name = item.name
+            let plural = count == 1 || name.hasSuffix("milk") ? name : name + "s"
+            return "\(count) \(plural)"
+        }
+        guard words.count > 1 else { return words.first ?? "" }
+        return words.dropLast().joined(separator: ", ") + " and " + words.last!
     }
 }
