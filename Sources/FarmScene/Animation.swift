@@ -9,10 +9,29 @@ final class Actor {
     let node = SKNode()
     let body: SKSpriteNode
 
+    /// The picture between poses (standing, facing some way; sick).
+    var rest: SKTexture {
+        didSet { if body.action(forKey: "pose") == nil { body.texture = rest } }
+    }
+
     init(texture: SKTexture, size: CGFloat) {
         body = SKSpriteNode(texture: texture, size: CGSize(width: size, height: size))
+        rest = texture
         node.addChild(body)
     }
+
+    /// Shows `texture` for `duration` (a step, a swing, a peck), then the
+    /// rest picture again.
+    func pose(_ texture: SKTexture, for duration: TimeInterval) {
+        body.removeAction(forKey: "pose")
+        body.texture = texture
+        body.run(.sequence([.wait(forDuration: duration), .run { [weak self] in
+            guard let self else { return }
+            self.body.texture = self.rest
+        }]), withKey: "pose")
+    }
+
+    var isPosing: Bool { body.action(forKey: "pose") != nil }
 
     /// A slow breath in place, starting at a random point so a pen of
     /// animals doesn't bob in step.
@@ -108,5 +127,88 @@ enum Effects {
         heart.zPosition = 7
         parent.addChild(heart)
         heart.run(.sequence([.group([.moveBy(x: 0, y: 16, duration: 0.6), .fadeOut(withDuration: 0.6)]), .removeFromParent()]))
+    }
+}
+
+/// Rain or snow falling over the farm, and lightning in a storm.
+@MainActor
+final class WeatherLayer: SKNode {
+    private var shown: Weather?
+    private var emitter: SKEmitterNode?
+    private let size: CGSize
+
+    init(size: CGSize) {
+        self.size = size
+        super.init()
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    private static func dot(width: Int, height: Int) -> SKTexture {
+        let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpaceCreateDeviceRGB(),
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        context.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        let texture = SKTexture(cgImage: context.makeImage()!)
+        texture.filteringMode = .nearest
+        return texture
+    }
+
+    /// Starts the weather's particles (and stops the last ones).
+    func show(_ weather: Weather) {
+        guard weather != shown else { return }
+        shown = weather
+        emitter?.removeFromParent()
+        emitter = nil
+        removeAction(forKey: "lightning")
+        let emitter = SKEmitterNode()
+        emitter.position = CGPoint(x: size.width / 2, y: size.height + 8)
+        emitter.particlePositionRange = CGVector(dx: size.width * 1.2, dy: 0)
+        emitter.particleColorBlendFactor = 1
+        switch weather {
+        case .sunny:
+            return
+        case .rainy, .stormy:
+            emitter.particleTexture = Self.dot(width: 2, height: 9)
+            emitter.particleBirthRate = weather == .stormy ? 260 : 130
+            emitter.particleLifetime = 1.6
+            emitter.particleSpeed = weather == .stormy ? 520 : 420
+            emitter.emissionAngle = -.pi / 2 - 0.25
+            emitter.particleRotation = -0.25
+            emitter.particleColor = SKColor(red: 0.7, green: 0.82, blue: 1, alpha: 1)
+            emitter.particleAlpha = 0.55
+        case .snowy:
+            emitter.particleTexture = Self.dot(width: 4, height: 4)
+            emitter.particleBirthRate = 35
+            emitter.particleLifetime = 14
+            emitter.particleSpeed = 38
+            emitter.particleSpeedRange = 14
+            emitter.emissionAngle = -.pi / 2
+            emitter.emissionAngleRange = 0.5
+            emitter.particleScaleRange = 0.5
+            emitter.particleColor = .white
+            emitter.particleAlpha = 0.9
+        }
+        addChild(emitter)
+        emitter.advanceSimulationTime(weather == .snowy ? 12 : 2)
+        self.emitter = emitter
+        if weather == .stormy { lightning() }
+    }
+
+    /// A white flash every few seconds.
+    private func lightning() {
+        let flash = SKSpriteNode(color: .white, size: size)
+        flash.anchorPoint = .zero
+        flash.alpha = 0
+        flash.zPosition = 1
+        addChild(flash)
+        let strike = SKAction.sequence([
+            .wait(forDuration: 5, withRange: 6),
+            .fadeAlpha(to: 0.55, duration: 0.04), .fadeAlpha(to: 0, duration: 0.08),
+            .fadeAlpha(to: 0.4, duration: 0.04), .fadeAlpha(to: 0, duration: 0.25),
+        ])
+        flash.run(.repeatForever(strike), withKey: "lightning")
     }
 }
