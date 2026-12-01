@@ -20,7 +20,7 @@ public enum Fatigue: Int, Comparable, Sendable {
 /// farmer passes out and the day ends. A night's sleep gives it back: all
 /// of it after going to bed before midnight, less after a late night, and
 /// only half after passing out (see `Game.sleep()`).
-public struct Stamina: Equatable, Sendable {
+public struct Stamina: Equatable, Sendable, Codable {
     public internal(set) var current: Int
     public internal(set) var maximum: Int
 
