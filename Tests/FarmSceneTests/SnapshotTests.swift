@@ -102,4 +102,21 @@ struct SnapshotTests {
         scene.saveURL = nil
         try render(scene, name: "pen-life")
     }
+
+    @Test func theAnimalsUpClose() throws {
+        var game = Game(seed: 4)
+        game.barn.capacity = 8
+        let pen = game.farm.pen
+        let cow = game.barn.animals.firstIndex { $0.species == .cow }!
+        game.barn.animals[cow].daysUntilBirth = 6
+        game.barn.animals[0].isSick = true
+        _ = game.barn.adopt(.chicken, at: Point(pen.x + 3, pen.y), newborn: true)
+        _ = game.barn.adopt(.cow, at: Point(pen.x + 1, pen.y + 2), newborn: true)
+        game.barn.eggs = [Point(pen.x + 2, pen.y + 1)]
+        game.player.position = Point(pen.x + 1, pen.y + 4)
+        game.player.facing = .up
+        let scene = FarmScene(game: game)
+        scene.saveURL = nil
+        try render(scene, name: "animals")
+    }
 }
