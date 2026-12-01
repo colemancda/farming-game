@@ -3,7 +3,7 @@
 /// Tomorrow's weather is decided the night before (`Game.forecast`), so the
 /// farmer can plan: rain waters every tilled tile in the morning, a storm
 /// does that too but can wash young crops away.
-public enum Weather: Sendable, Equatable {
+public enum Weather: Sendable, Equatable, Codable {
     case sunny, rainy, stormy, snowy
 
     /// Rain and storms water all the soil when the day starts.
