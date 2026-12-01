@@ -2,6 +2,8 @@
 public struct DayReport: Equatable, Sendable {
     /// The new day.
     public var date: GameDate
+    /// The new day's festival, if any.
+    public var festival: Festival?
     public var weather: Weather
     public var forecast: Weather
     /// What the shipping bin paid.
@@ -17,11 +19,13 @@ public struct DayReport: Equatable, Sendable {
 extension Game {
     /// Ends the day and starts the next one. In order:
     ///
-    /// 1. The shipping bin pays for what was put in it.
+    /// 1. The shipping bin pays for what was put in it (with the day's
+    ///    festival bonus, if any).
     /// 2. The field passes the night (`FarmMap.passNight`): growth,
     ///    withering at the season's end, weeds.
     /// 3. The animals pass the night (`Barn.passNight`): products,
-    ///    affection, sickness.
+    ///    affection, sickness. After the Midwinter Feast every animal gains
+    ///    10 affection.
     /// 4. Rest: in bed before midnight gives full stamina back, a late night
     ///    70 %, passing out only 50 %.
     /// 5. The calendar turns; the forecast becomes today's weather and
@@ -31,12 +35,14 @@ extension Game {
     /// 7. The farmer wakes up at 6:00 at the door of the house.
     @discardableResult
     public mutating func sleep() -> DayReport {
-        let earnings = bin.empty()
+        let today = Festival.on(date)
+        let earnings = bin.empty(festival: today)
         player.money += earnings
 
         let tomorrow = date.next()
         let field = farm.passNight(today: date.season, tomorrow: tomorrow.season, dice: &dice)
         let barnNight = barn.passNight(dice: &dice)
+        if today == .midwinterFeast { barn.cheer(by: 10) }
 
         let rest = passedOut ? 50 : (clock < .midnight ? 100 : 70)
         player.stamina.restore(toPercent: rest)
@@ -57,6 +63,7 @@ extension Game {
 
         return DayReport(
             date: date,
+            festival: Festival.on(date),
             weather: weather,
             forecast: forecast,
             earnings: earnings,
