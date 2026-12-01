@@ -407,16 +407,24 @@ public final class FarmScene: SKScene {
                 animals[animal.id] = actor
             }
             let species = animal.species == .cow ? "cow" : "chicken"
-            // Chicks have their own picture; a calf is a cow drawn smaller.
+            // Chicks and calves, and expecting cows, have their own pictures;
+            // without them the young are the grown picture drawn smaller and
+            // an expecting cow shows a heart.
             let young = !animal.isGrown
-            let youngArt = animal.species == .chicken && art.firstAvailable(["chick", ""]) == "chick"
-            actor.body.setScale(young ? (youngArt ? 0.7 : 0.65) : 1)
-            actor.showHeart(animal.isExpecting)
+            let youngName = animal.species == .cow ? "calf" : "chick"
+            let youngArt = art.firstAvailable([youngName, ""]) == youngName
+            actor.body.setScale(young && !youngArt ? 0.65 : 1)
+            let expectingArt = art.firstAvailable(["cow-expecting", ""]) == "cow-expecting"
+            actor.showHeart(animal.isExpecting && !expectingArt)
             // A sick animal has its own picture if there is one, else it
             // looks grey.
             let sick = "\(species)-sick"
             let hasSickArt = art.firstAvailable([sick, ""]) == sick
-            actor.rest = art.texture(young && youngArt ? "chick" : animal.isSick && hasSickArt ? sick : species)
+            actor.rest = art.texture(
+                young && youngArt ? youngName
+                    : animal.isSick && hasSickArt ? sick
+                    : animal.isExpecting && expectingArt ? "cow-expecting"
+                    : species)
             actor.body.color = SKColor(white: 0.55, alpha: 1)
             actor.body.colorBlendFactor = animal.isSick && !hasSickArt ? 0.55 : 0
             let target = scenePosition(of: animal.position)
