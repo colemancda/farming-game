@@ -106,8 +106,6 @@ let singles: [(String, Pack, Int)] = [
     ("crop-ripe-strawberry", .farm, 78),
     // characters
     ("player-down", .farm, 109),
-    ("chicken", .farm, 122),
-    ("cow", .farm, 121),
     // small buildings
     ("shipping-bin", .farm, 76),
 ]
