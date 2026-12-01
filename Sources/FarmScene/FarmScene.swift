@@ -5,6 +5,7 @@ import SpriteKit
 enum Hand: Equatable {
     case tool(Tool)
     case seeds(Crop)
+    case sprinkler
 }
 
 /// Draws a `Game` and turns the keyboard into actions.
@@ -42,6 +43,7 @@ public final class FarmScene: SKScene {
     private let hud: HUD
     var stallMenu: StallMenu
     lazy var rucksack = RucksackPanel(width: size.width * 0.8, art: art)
+    lazy var yearPanel = YearPanel(width: size.width * 0.6)
     private var hand: Hand = .tool(.hoe)
     private var lastUpdate: TimeInterval?
     private var timeBank: TimeInterval = 0
@@ -97,7 +99,9 @@ public final class FarmScene: SKScene {
             overlayNodes.append(overlay)
             overlayNames.append(nil)
         }
-        for structure in farm.structures {
+        // The greenhouse is drawn tile by tile (its walls), since it can
+        // appear after the farm is built.
+        for structure in farm.structures where structure.kind != .greenhouse {
             let area = structure.area
             let node = SKSpriteNode(texture: art.texture(Self.artName(structure.kind), tiles: area.width, area.height))
             node.size = CGSize(width: CGFloat(area.width) * Self.tileSize, height: CGFloat(area.height) * Self.tileSize)
@@ -126,6 +130,9 @@ public final class FarmScene: SKScene {
         rucksack.position = CGPoint(x: mapSize.width / 2, y: mapSize.height - 60)
         rucksack.zPosition = 30
         addChild(rucksack)
+        yearPanel.position = CGPoint(x: mapSize.width / 2, y: mapSize.height - 120)
+        yearPanel.zPosition = 31
+        addChild(yearPanel)
 
         hud.position = CGPoint(x: 0, y: mapSize.height)
         hud.zPosition = 20
@@ -137,6 +144,7 @@ public final class FarmScene: SKScene {
         case .house: "house"
         case .barn: "barn"
         case .shippingBin: "shipping-bin"
+        case .greenhouse: "greenhouse"
         case .stall: "stall"
         }
     }
@@ -178,7 +186,9 @@ public final class FarmScene: SKScene {
 
     private func artNames(at point: Point) -> (ground: String, overlay: String?) {
         switch game.farm.tile(at: point)! {
+        case .structure(.greenhouse): ("path", "greenhouse-wall")
         case .grass, .structure: (grassName, nil)
+        case .sprinkler: ("soil-dry", "sprinkler")
         case .weeds: (grassName, "weeds")
         case .stone: (grassName, "stone")
         case .stump: (grassName, "stump")
@@ -369,7 +379,7 @@ public final class FarmScene: SKScene {
             case .sickle?: bits(point, 0.3, 0.6, 0.22)               // cut leaves
             default: bits(point, 0.5, 0.42, 0.22)                    // a withered crop dug in
             }
-        case .harvested(let crop, let point):
+        case .harvested(let crop, let point), .harvestedFine(let crop, let point):
             let icon = art.texture(art.firstAvailable(Item.produce(crop).iconNames))
             Effects.pickUp(icon, from: scenePosition(of: point), to: scenePosition(of: game.player.position),
                            tileSize: Self.tileSize, in: world)
@@ -399,6 +409,8 @@ public final class FarmScene: SKScene {
         case .received(.lumber, _): ("stump-falls", 0.8)
         case .sowed: ("sow", 0.6)
         case .harvested: ("harvest", 0.8)
+        case .harvestedFine: ("pet", 0.8)
+        case .placed: ("sow", 0.8)
         case .refilledCan: ("refill", 0.7)
         case .shipped, .bought: ("coins", 0.8)
         case .fedAnimals, .collected: ("collect", 0.7)
@@ -414,6 +426,7 @@ public final class FarmScene: SKScene {
         switch hand {
         case .tool(let tool): art.texture(tool.iconName)
         case .seeds(let crop): art.texture(art.firstAvailable(Item.seeds(crop).iconNames))
+        case .sprinkler: art.texture(art.firstAvailable(Item.sprinkler.iconNames))
         }
     }
 
@@ -421,6 +434,7 @@ public final class FarmScene: SKScene {
         switch hand {
         case .tool(let tool): tool.name
         case .seeds(let crop): "\(crop.name) seeds ×\(game.player.inventory.count(of: .seeds(crop)))"
+        case .sprinkler: "Sprinkler ×\(game.player.inventory.count(of: .sprinkler))"
         }
     }
 
@@ -458,6 +472,7 @@ public final class FarmScene: SKScene {
         switch hand {
         case .tool(let tool): perform(.use(tool))
         case .seeds(let crop): perform(.sow(crop))
+        case .sprinkler: perform(.place(.sprinkler))
         }
     }
 
@@ -489,13 +504,17 @@ public final class FarmScene: SKScene {
             }
         }
         hud.flash(text, seconds: 6)
+        if let tally = report.yearEnded {
+            yearPanel.show(tally)
+            sound.play("new-animal", volume: 0.7)
+        }
         if case .seeds(let crop) = hand, crop.season != game.date.season { hand = .tool(.hoe) }
         run(.sequence([.fadeAlpha(to: 0.6, duration: 0.15), .fadeAlpha(to: 1, duration: 0.6)]))
     }
 
     public override func update(_ currentTime: TimeInterval) {
         defer { lastUpdate = currentTime }
-        guard let last = lastUpdate, !stallMenu.isOpen, !rucksack.isOpen else { return }
+        guard let last = lastUpdate, !stallMenu.isOpen, !rucksack.isOpen, !yearPanel.isOpen else { return }
         timeBank += min(currentTime - last, 0.25)
         var minutes = 0
         while timeBank >= secondsPerGameMinute {
@@ -571,6 +590,11 @@ public final class FarmScene: SKScene {
     }
 
     public override func keyDown(with event: NSEvent) {
+        if yearPanel.isOpen {
+            yearPanel.close()
+            sound.play("menu-close", volume: 0.5)
+            return
+        }
         if stallMenu.isOpen {
             stallKey(event)
             return
@@ -604,6 +628,9 @@ public final class FarmScene: SKScene {
             case "4": selectTool(.hammer)
             case "5": selectTool(.axe)
             case "6": nextSeeds()
+            case "7":
+                hand = .sprinkler
+                hud.update(game: game, hand: handText, handIcon: handIcon)
             default: super.keyDown(with: event)
             }
         }
