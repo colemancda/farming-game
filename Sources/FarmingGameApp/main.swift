@@ -73,7 +73,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         newItem.target = self
         fileMenu.addItem(withTitle: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         fileItem.submenu = fileMenu
+
+        let soundItem = NSMenuItem()
+        menu.addItem(soundItem)
+        let soundMenu = NSMenu(title: "Sound")
+        let musicItem = soundMenu.addItem(withTitle: "Music", action: #selector(toggleMusic(_:)), keyEquivalent: "")
+        musicItem.target = self
+        musicItem.state = SoundBoard.shared.musicEnabled ? .on : .off
+        let effectsItem = soundMenu.addItem(withTitle: "Sound Effects", action: #selector(toggleEffects(_:)), keyEquivalent: "")
+        effectsItem.target = self
+        effectsItem.state = SoundBoard.shared.effectsEnabled ? .on : .off
+        soundItem.submenu = soundMenu
         return menu
+    }
+
+    @objc private func toggleMusic(_ sender: NSMenuItem) {
+        SoundBoard.shared.musicEnabled.toggle()
+        sender.state = SoundBoard.shared.musicEnabled ? .on : .off
+    }
+
+    @objc private func toggleEffects(_ sender: NSMenuItem) {
+        SoundBoard.shared.effectsEnabled.toggle()
+        sender.state = SoundBoard.shared.effectsEnabled ? .on : .off
     }
 }
 
