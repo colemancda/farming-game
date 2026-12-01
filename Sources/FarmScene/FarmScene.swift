@@ -32,11 +32,12 @@ public final class FarmScene: SKScene {
     private var overlayNodes: [SKSpriteNode] = []
     private var groundNames: [String] = []
     private var overlayNames: [String?] = []
-    private let playerNode = SKSpriteNode()
-    private var animalNodes: [Int: SKSpriteNode] = [:]
+    private lazy var player = Actor(texture: art.texture("player-down"), size: Self.tileSize)
+    private var animals: [Int: Actor] = [:]
     private let shade = SKSpriteNode(color: .black, size: .zero)
     private let hud: HUD
     var stallMenu: StallMenu
+    lazy var rucksack = RucksackPanel(width: size.width * 0.8, art: art)
     private var hand: Hand = .tool(.hoe)
     private var lastUpdate: TimeInterval?
     private var timeBank: TimeInterval = 0
@@ -100,9 +101,9 @@ public final class FarmScene: SKScene {
             node.zPosition = 2
             world.addChild(node)
         }
-        playerNode.size = CGSize(width: Self.tileSize, height: Self.tileSize)
-        playerNode.zPosition = 4
-        world.addChild(playerNode)
+        player.node.zPosition = 4
+        world.addChild(player.node)
+        player.idle(amount: 0.03, period: 1.8)
 
         shade.anchorPoint = .zero
         shade.size = mapSize
@@ -113,6 +114,9 @@ public final class FarmScene: SKScene {
         stallMenu.position = CGPoint(x: mapSize.width / 2, y: mapSize.height - 40)
         stallMenu.zPosition = 30
         addChild(stallMenu)
+        rucksack.position = CGPoint(x: mapSize.width / 2, y: mapSize.height - 60)
+        rucksack.zPosition = 30
+        addChild(rucksack)
 
         hud.position = CGPoint(x: 0, y: mapSize.height)
         hud.zPosition = 20
@@ -153,7 +157,7 @@ public final class FarmScene: SKScene {
         }
         redrawActors(animated: false)
         updateLight()
-        hud.update(game: game, hand: handText)
+        hud.update(game: game, hand: handText, handIcon: handIcon)
     }
 
     private func artNames(at point: Point) -> (ground: String, overlay: String?) {
@@ -207,22 +211,23 @@ public final class FarmScene: SKScene {
     }
 
     private func redrawActors(animated: Bool) {
-        let player = game.player
-        playerNode.texture = art.texture(Self.playerArtName(player.facing))
-        move(playerNode, to: scenePosition(of: player.position), animated: animated)
+        player.body.texture = art.texture(Self.playerArtName(game.player.facing))
+        player.step(to: scenePosition(of: game.player.position), animated: animated)
         for animal in game.barn.animals {
-            let node: SKSpriteNode
-            if let existing = animalNodes[animal.id] {
-                node = existing
+            let actor: Actor
+            if let existing = animals[animal.id] {
+                actor = existing
             } else {
-                node = SKSpriteNode(texture: art.texture(animal.species == .cow ? "cow" : "chicken"))
-                node.size = CGSize(width: Self.tileSize, height: Self.tileSize)
-                node.zPosition = 3
-                node.position = scenePosition(of: animal.position)
-                world.addChild(node)
-                animalNodes[animal.id] = node
+                actor = Actor(texture: art.texture(animal.species == .cow ? "cow" : "chicken"), size: Self.tileSize)
+                actor.node.zPosition = 3
+                actor.node.position = scenePosition(of: animal.position)
+                world.addChild(actor.node)
+                actor.idle(amount: animal.species == .cow ? 0.03 : 0.06, period: animal.species == .cow ? 2.2 : 1.0)
+                animals[animal.id] = actor
             }
-            move(node, to: scenePosition(of: animal.position), animated: animated)
+            // Kenney's animals face right: they turn to face where they go.
+            actor.step(to: scenePosition(of: animal.position), animated: animated, flips: true,
+                       hop: animal.species == .chicken ? 4 : 1.5)
         }
     }
 
@@ -232,16 +237,6 @@ public final class FarmScene: SKScene {
         case .down: "player-down"
         case .left: "player-left"
         case .right: "player-right"
-        }
-    }
-
-    private func move(_ node: SKNode, to position: CGPoint, animated: Bool) {
-        guard node.position != position else { return }
-        node.removeAction(forKey: "move")
-        if animated {
-            node.run(.move(to: position, duration: 0.12), withKey: "move")
-        } else {
-            node.position = position
         }
     }
 
@@ -265,6 +260,34 @@ public final class FarmScene: SKScene {
 
     public override func didMove(to view: SKView) {
         sound.startMusic()
+    }
+
+    /// What an event looks like on the farm.
+    private func animate(_ event: Event, tool: Tool?) {
+        func bits(_ point: Point, _ r: CGFloat, _ g: CGFloat, _ b: CGFloat, count: Int = 6) {
+            Effects.bits(SKColor(red: r, green: g, blue: b, alpha: 1), at: scenePosition(of: point), count: count, in: world)
+        }
+        switch event {
+        case .tilled(let point): bits(point, 0.45, 0.3, 0.17)
+        case .watered(let point): bits(point, 0.45, 0.7, 0.95, count: 8)
+        case .chopped(let point): bits(point, 0.8, 0.62, 0.38)
+        case .sowed(_, let point): bits(point, 0.35, 0.25, 0.12, count: 3)
+        case .cleared(let point):
+            switch tool {
+            case .hammer?: bits(point, 0.62, 0.62, 0.66, count: 8)   // stone chips
+            case .axe?: bits(point, 0.8, 0.62, 0.38, count: 10)      // the stump splits
+            case .sickle?: bits(point, 0.3, 0.6, 0.22)               // cut leaves
+            default: bits(point, 0.5, 0.42, 0.22)                    // a withered crop dug in
+            }
+        case .harvested(let crop, let point):
+            let icon = art.texture(art.firstAvailable(Item.produce(crop).iconNames))
+            Effects.pickUp(icon, from: scenePosition(of: point), to: scenePosition(of: game.player.position),
+                           tileSize: Self.tileSize, in: world)
+        case .petted(let animal):
+            Effects.heart(above: scenePosition(of: animal.position), in: world)
+        default:
+            break
+        }
     }
 
     private static func soundName(_ tool: Tool) -> String {
@@ -297,6 +320,13 @@ public final class FarmScene: SKScene {
         }
     }
 
+    private var handIcon: SKTexture {
+        switch hand {
+        case .tool(let tool): art.texture(tool.iconName)
+        case .seeds(let crop): art.texture(art.firstAvailable(Item.seeds(crop).iconNames))
+        }
+    }
+
     private var handText: String {
         switch hand {
         case .tool(let tool): tool.name
@@ -307,10 +337,17 @@ public final class FarmScene: SKScene {
     // MARK: Turning input into actions
 
     private func perform(_ action: Action) {
+        let origin = scenePosition(of: game.player.position)
         do throws(ActionError) {
             let events = try game.perform(action)
-            if case .use(let tool) = action { sound.play(Self.soundName(tool), volume: 0.7) }
+            if case .use(let tool) = action {
+                sound.play(Self.soundName(tool), volume: 0.7)
+                Effects.swing(art.texture(tool.iconName), from: origin, facing: game.player.facing,
+                              tileSize: Self.tileSize, in: world)
+            }
+            let tool: Tool? = if case .use(let tool) = action { tool } else { nil }
             for event in events {
+                animate(event, tool: tool)
                 if let message = event.message { hud.flash(message) }
                 if let (name, volume) = Self.sound(for: event) { sound.play(name, volume: volume) }
             }
@@ -344,13 +381,13 @@ public final class FarmScene: SKScene {
         } else {
             hand = .seeds(inSeason[0])
         }
-        hud.update(game: game, hand: handText)
+        hud.update(game: game, hand: handText, handIcon: handIcon)
     }
 
     private func endDay() {
         let report = game.sleep()
         sound.play("new-day", volume: 0.6)
-        var text = report.text
+        var text = report.text(waiting: game.barn.waiting)
         if let saveURL {
             do {
                 try SaveStore.save(game, to: saveURL)
@@ -366,7 +403,7 @@ public final class FarmScene: SKScene {
 
     public override func update(_ currentTime: TimeInterval) {
         defer { lastUpdate = currentTime }
-        guard let last = lastUpdate, !stallMenu.isOpen else { return }
+        guard let last = lastUpdate, !stallMenu.isOpen, !rucksack.isOpen else { return }
         timeBank += min(currentTime - last, 0.25)
         var minutes = 0
         while timeBank >= secondsPerGameMinute {
@@ -383,7 +420,7 @@ public final class FarmScene: SKScene {
         } else {
             redrawActors(animated: true)
             updateLight()
-            hud.update(game: game, hand: handText)
+            hud.update(game: game, hand: handText, handIcon: handIcon)
         }
     }
 
@@ -442,6 +479,13 @@ public final class FarmScene: SKScene {
             stallKey(event)
             return
         }
+        if rucksack.isOpen {
+            if event.keyCode == 53 || event.charactersIgnoringModifiers?.lowercased() == "i" {
+                rucksack.close()
+                sound.play("menu-close", volume: 0.5)
+            }
+            return
+        }
         switch event.keyCode {
         case 123: perform(.walk(.left))
         case 124: perform(.walk(.right))
@@ -455,6 +499,9 @@ public final class FarmScene: SKScene {
             case "s": perform(.walk(.down))
             case "d": perform(.walk(.right))
             case "e": interact()
+            case "i":
+                rucksack.show(game)
+                sound.play("menu-move", volume: 0.5)
             case "1": selectTool(.hoe)
             case "2": selectTool(.wateringCan)
             case "3": selectTool(.sickle)
@@ -469,6 +516,6 @@ public final class FarmScene: SKScene {
 
     private func selectTool(_ tool: Tool) {
         hand = .tool(tool)
-        hud.update(game: game, hand: handText)
+        hud.update(game: game, hand: handText, handIcon: handIcon)
     }
 }
