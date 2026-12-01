@@ -83,6 +83,7 @@ extension Item {
         case .produce(let crop): crop.name
         case .fineProduce(let crop): "fine \(crop.name)"
         case .sprinkler: "sprinkler"
+        case .milkPail: "milk pail"
         case .seeds(let crop): "\(crop.name) seeds"
         case .egg: "egg"
         case .milk(.small): "small milk"
@@ -125,6 +126,12 @@ extension ActionError {
         case .notEnoughLumber: "Not enough lumber. Chop stumps or buy some."
         case .barnFull: "The barn is full."
         case .alreadyDone: "You already have that."
+        case .noMilkPail: "You need a milk pail. The stall sells them."
+        case .noMilk: "No milk now: milked already, too young, sick or expecting."
+        case .noIncubator: "There's no incubator yet. The stall sells one."
+        case .incubatorBusy: "The incubator already has an egg in it."
+        case .noEggs: "You have no eggs. Pick some up in the pen."
+        case .noCowReady: "No cow is ready: she needs to be grown, healthy, not expecting, and happy (affection 60)."
         }
     }
 }
@@ -135,6 +142,10 @@ extension Event {
         case .harvested(let crop, _): "Harvested a \(crop.name)."
         case .harvestedFine(let crop, _): "Harvested a fine ★ \(crop.name)! It sells for half again as much."
         case .placed: "The sprinkler will water the tiles around it each morning."
+        case .milked(_, let milk): "Milked: \(milk.name)."
+        case .pickedUpEgg: "Picked up an egg."
+        case .incubating: "The egg will hatch in \(Barn.incubationDays) days."
+        case .expecting: "The vet says she's expecting! A calf in \(Barn.pregnancyDays) days."
         case .refilledCan: "The watering can is full."
         case .received(let item, let count): "Got \(count) \(item.name)."
         case .shipped(let items, let worth): "Shipped \(items) for \(worth)G (paid tomorrow)."
@@ -162,6 +173,11 @@ extension DayReport {
         if field.cropsWithered > 0 { parts.append("\(field.cropsWithered) withered") }
         if stormLosses > 0 { parts.append("the storm took \(stormLosses)") }
         if !waiting.isEmpty { parts.append("\(Item.list(waiting)) waiting at the barn") }
+        if barn.eggsLaid > 0 { parts.append("\(barn.eggsLaid) egg\(barn.eggsLaid == 1 ? "" : "s") in the pen") }
+        if barn.eggsSpoiled > 0 { parts.append("\(barn.eggsSpoiled) old egg\(barn.eggsSpoiled == 1 ? "" : "s") went bad") }
+        if barn.chicksHatched > 0 { parts.append("a chick hatched!") }
+        if barn.calvesBorn > 0 { parts.append("a calf was born!") }
+        if barn.grewUp > 0 { parts.append("\(barn.grewUp) grew up") }
         if barn.fellSick > 0 { parts.append("\(barn.fellSick) animal(s) fell sick") }
         if sprinkled > 0 { parts.append("sprinklers watered \(sprinkled)") }
         parts.append("tomorrow: \(forecast.name)")
@@ -197,6 +213,9 @@ extension Offer {
         case .barnExtension: "a barn extension"
         case .sprinkler: "a sprinkler"
         case .greenhouse: "the greenhouse"
+        case .milkPail: "a milk pail"
+        case .incubator: "the incubator"
+        case .vetVisit: "a visit from the vet"
         }
     }
 
@@ -219,6 +238,9 @@ extension Offer {
         case .barnExtension: return "Barn extension · room for 8 animals"
         case .sprinkler: return "Sprinkler · waters the 8 tiles around it"
         case .greenhouse: return "Greenhouse · any season's crop, all year"
+        case .milkPail: return "Milk pail · milk a cow once a day"
+        case .incubator: return "Incubator · hatches an egg in \(Barn.incubationDays) days"
+        case .vetVisit: return "Vet visit · your happiest cow has a calf"
         }
     }
 }
@@ -239,6 +261,7 @@ extension Item {
         switch self {
         case .produce(let crop), .fineProduce(let crop): ["icon-produce-\(crop.name)", "crop-ripe-\(crop.name)"]
         case .sprinkler: ["icon-sprinkler", "sprinkler"]
+        case .milkPail: ["icon-milk-pail", "icon-milk"]
         case .seeds(let crop): ["icon-seeds-\(crop.name)", "crop-seed"]
         case .egg: ["icon-egg"]
         case .milk: ["icon-milk"]
