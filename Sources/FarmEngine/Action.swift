@@ -13,8 +13,9 @@ public enum Action: Equatable, Sendable {
     /// can at the pond, pet an animal, feed the animals and collect at the
     /// barn, ship at the bin, go to bed at the house.
     case interact
-    /// Buy one at the stall (facing it, 9:00 to 17:00).
-    case buy(Item)
+    /// Buy something at the stall (facing it, 9:00 to 17:00); see
+    /// `Game.offers` and `Game.price(of:)`.
+    case buy(Offer)
 }
 
 /// Why an action did nothing. Nothing changes (no stamina, no time) when an
@@ -37,6 +38,11 @@ public enum ActionError: Error, Equatable, Sendable {
     case notAtStall
     case stallClosed
     case notEnoughMoney
+    case notEnoughLumber
+    /// No room for another animal.
+    case barnFull
+    /// That upgrade (or the barn extension) is already done.
+    case alreadyDone
 }
 
 /// What an action (or the passing of time) caused, for the screen to show.
@@ -55,7 +61,8 @@ public enum Event: Equatable, Sendable {
     case fedAnimals(Int)
     case collected([Item])
     case petted(Animal)
-    case bought(Item, price: Int)
+    case bought(Offer, price: Price)
+    case newAnimal(Animal)
     case fatigue(Fatigue)
     /// Out of stamina, or still up at 2:00: the day ends where the farmer
     /// stands.
