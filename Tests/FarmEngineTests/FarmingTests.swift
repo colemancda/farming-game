@@ -160,20 +160,22 @@ struct AnimalTests {
         var game = Game(seed: 5)
         let cow = game.barn.animals.first { $0.species == .cow }!
         let affection = cow.affection
+        game.barn.animals[game.cowIndex].wasMilked = true   // only hunger counts here
         game.sleep()
         let hungryCow = game.barn.animals.first { $0.id == cow.id }!
         #expect(hungryCow.affection == affection - 6)
         #expect(game.barn.waiting.isEmpty)
 
-        // Feed everyone at the barn, then sleep: products wait in the barn.
+        // Feed everyone at the barn, then sleep: the two hens lay their
+        // eggs on the pen's floor.
         game.player.position = Point(19, 4)
         game.player.facing = .up
         for index in game.barn.animals.indices { game.barn.animals[index].isSick = false }
         let events = try? game.perform(.interact)
         #expect(events == [.fedAnimals(3)])
         game.sleep()
-        #expect(game.barn.waiting.count == 3)
-        #expect(game.barn.waiting.contains(.egg))
+        #expect(game.barn.eggs.count == 2)
+        for egg in game.barn.eggs { #expect(game.farm.pen.contains(egg)) }
     }
 
     @Test func pettingCounts() throws {
