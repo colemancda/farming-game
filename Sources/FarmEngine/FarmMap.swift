@@ -1,5 +1,5 @@
 /// Tilled ground.
-public struct Soil: Equatable, Sendable {
+public struct Soil: Equatable, Sendable, Codable {
     /// Watered today (by the can, or by the morning's rain). Dries every
     /// night.
     public internal(set) var isWatered: Bool
@@ -13,8 +13,8 @@ public struct Soil: Equatable, Sendable {
 
 /// The buildings on the farm. Each covers a rectangle of tiles; facing any
 /// of them and interacting uses it.
-public struct Structure: Equatable, Sendable {
-    public enum Kind: Sendable, Equatable {
+public struct Structure: Equatable, Sendable, Codable {
+    public enum Kind: Sendable, Equatable, Codable {
         /// Interact to go to bed (ends the day).
         case house
         /// Interact to feed the animals and collect what they made.
@@ -30,7 +30,7 @@ public struct Structure: Equatable, Sendable {
 }
 
 /// One square of the farm.
-public enum Tile: Equatable, Sendable {
+public enum Tile: Equatable, Sendable, Codable {
     case grass
     /// Grows on untended grass in the field; the sickle cuts it.
     case weeds
@@ -55,7 +55,7 @@ public enum Tile: Equatable, Sendable {
 }
 
 /// The farm: a grid of tiles, the buildings, the field and the pen.
-public struct FarmMap: Sendable {
+public struct FarmMap: Sendable, Codable {
     public let width: Int
     public let height: Int
     public internal(set) var tiles: [Tile]
