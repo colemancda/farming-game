@@ -40,6 +40,17 @@ background: removes the green, trims, scales to the height, places it
 feet-down in the middle (`--flip` makes the left view from the right one).
 The sources are in `ArtSource/farmer/`.
 
+## The animals
+
+The same style, 512 × 512 px frames at 256 px a tile, facing right (left is
+mirrored): the hen 230 px tall, the cow 320 px; the chick and the calf are
+drawn at the same scale, so they come out smaller. Frames: `chicken`,
+`chicken-walk`, `chicken-walk-2`, `chicken-peck`, `chicken-sick`, `chick`;
+`cow`, `cow-walk`, `cow-walk-2`, `cow-graze`, `cow-sick`, `calf`,
+`cow-expecting`. Each animal's frames are scaled from its standing pose
+(`frame-sprite.swift --source-height`), so they line up. The turnarounds and
+pose rows are in `ArtSource/animals/`.
+
 Drop a PNG named after a picture into this folder and the game uses it
 instead of the shape drawn in code (`Placeholder.swift`). The art is pixel
 art at 16 × 16 pixels a tile, shown at 2x with sharp pixels; buildings
