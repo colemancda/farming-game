@@ -12,6 +12,13 @@ public enum Offer: Equatable, Sendable {
     case sprinkler
     /// The greenhouse, on its site below the pen; once.
     case greenhouse
+    /// A milk pail, if the farmer has none.
+    case milkPail
+    /// The egg incubator for the barn; once.
+    case incubator
+    /// The vet helps the happiest cow ready for it have a calf
+    /// (`Barn.breedHappiestCow`).
+    case vetVisit
 }
 
 /// What an offer costs: money, and for building work, lumber.
@@ -44,6 +51,9 @@ extension Game {
         offers.append(.animal(.chicken))
         offers.append(.animal(.cow))
         offers.append(.sprinkler)
+        if player.inventory.count(of: .milkPail) == 0 { offers.append(.milkPail) }
+        if barn.incubator == nil { offers.append(.incubator) }
+        offers.append(.vetVisit)
         if barn.capacity < Self.barnCapacity.extended { offers.append(.barnExtension) }
         if !farm.hasGreenhouse { offers.append(.greenhouse) }
         return offers
@@ -66,6 +76,12 @@ extension Game {
             return Price(money: 200, lumber: 4)
         case .greenhouse:
             return Price(money: 2500, lumber: 30)
+        case .milkPail:
+            return Price(money: 300)
+        case .incubator:
+            return Price(money: 800, lumber: 10)
+        case .vetVisit:
+            return Price(money: 600)
         }
     }
 
@@ -86,6 +102,13 @@ extension Game {
             throw .alreadyDone
         case .greenhouse where farm.hasGreenhouse:
             throw .alreadyDone
+        case .milkPail where player.inventory.count(of: .milkPail) > 0:
+            throw .alreadyDone
+        case .incubator where barn.incubator != nil:
+            throw .alreadyDone
+        case .vetVisit:
+            var check = barn
+            guard check.breedHappiestCow() != nil else { throw .noCowReady }
         case .animal:
             guard barn.animals.count < barn.capacity, let spot = barn.freeSpot(in: farm.pen) else { throw .barnFull }
             newAnimalSpot = spot
@@ -113,6 +136,12 @@ extension Game {
             player.inventory.add(.sprinkler)
         case .greenhouse:
             farm.buildGreenhouse()
+        case .milkPail:
+            player.inventory.add(.milkPail)
+        case .incubator:
+            barn.incubator = Incubator()
+        case .vetVisit:
+            if let cow = barn.breedHappiestCow() { return [.bought(offer, price: price), .expecting(cow)] }
         }
         return [.bought(offer, price: price)]
     }
