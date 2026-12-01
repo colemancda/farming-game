@@ -1,0 +1,69 @@
+/// The summary of one night, shown in the morning.
+public struct DayReport: Equatable, Sendable {
+    /// The new day.
+    public var date: GameDate
+    public var weather: Weather
+    public var forecast: Weather
+    /// What the shipping bin paid.
+    public var earnings: Int
+    public var field: FieldNight
+    public var barn: BarnNight
+    /// Crops a storm washed away this morning.
+    public var stormLosses: Int
+    /// The share of stamina the night gave back (100, 70 or 50).
+    public var restedPercent: Int
+}
+
+extension Game {
+    /// Ends the day and starts the next one. In order:
+    ///
+    /// 1. The shipping bin pays for what was put in it.
+    /// 2. The field passes the night (`FarmMap.passNight`): growth,
+    ///    withering at the season's end, weeds.
+    /// 3. The animals pass the night (`Barn.passNight`): products,
+    ///    affection, sickness.
+    /// 4. Rest: in bed before midnight gives full stamina back, a late night
+    ///    70 %, passing out only 50 %.
+    /// 5. The calendar turns; the forecast becomes today's weather and
+    ///    tomorrow's is rolled.
+    /// 6. Morning: rain or a storm waters all the soil; a storm may wash
+    ///    young crops away.
+    /// 7. The farmer wakes up at 6:00 at the door of the house.
+    @discardableResult
+    public mutating func sleep() -> DayReport {
+        let earnings = bin.empty()
+        player.money += earnings
+
+        let tomorrow = date.next()
+        let field = farm.passNight(today: date.season, tomorrow: tomorrow.season, dice: &dice)
+        let barnNight = barn.passNight(dice: &dice)
+
+        let rest = passedOut ? 50 : (clock < .midnight ? 100 : 70)
+        player.stamina.restore(toPercent: rest)
+
+        date = tomorrow
+        weather = forecast
+        forecast = Weather.roll(for: date.next(), dice: &dice)
+
+        var stormLosses = 0
+        if weather.watersSoil { farm.waterAllSoil() }
+        if weather == .stormy { stormLosses = farm.stormDamage(dice: &dice) }
+
+        clock = .wakeUp
+        mustSleep = false
+        passedOut = false
+        player.position = farm.doorstep
+        player.facing = .down
+
+        return DayReport(
+            date: date,
+            weather: weather,
+            forecast: forecast,
+            earnings: earnings,
+            field: field,
+            barn: barnNight,
+            stormLosses: stormLosses,
+            restedPercent: rest
+        )
+    }
+}
