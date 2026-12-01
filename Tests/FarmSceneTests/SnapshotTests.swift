@@ -14,7 +14,8 @@ struct SnapshotTests {
     func render(_ scene: FarmScene, name: String) throws {
         let view = SKView(frame: CGRect(origin: .zero, size: scene.size))
         view.presentScene(scene)
-        let texture = try #require(view.texture(from: scene))
+        // What the camera shows (the HUD rides on the camera).
+        let texture = try #require(view.texture(from: scene, crop: scene.visibleRect))
         let image = texture.cgImage()
         #expect(image.width > 0)
         if let dir = ProcessInfo.processInfo.environment["SCENE_SNAPSHOT_DIR"] {
