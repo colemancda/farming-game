@@ -81,6 +81,8 @@ extension Item {
     var name: String {
         switch self {
         case .produce(let crop): crop.name
+        case .fineProduce(let crop): "fine \(crop.name)"
+        case .sprinkler: "sprinkler"
         case .seeds(let crop): "\(crop.name) seeds"
         case .egg: "egg"
         case .milk(.small): "small milk"
@@ -131,6 +133,8 @@ extension Event {
     var message: String? {
         switch self {
         case .harvested(let crop, _): "Harvested a \(crop.name)."
+        case .harvestedFine(let crop, _): "Harvested a fine ★ \(crop.name)! It sells for half again as much."
+        case .placed: "The sprinkler will water the tiles around it each morning."
         case .refilledCan: "The watering can is full."
         case .received(let item, let count): "Got \(count) \(item.name)."
         case .shipped(let items, let worth): "Shipped \(items) for \(worth)G (paid tomorrow)."
@@ -159,6 +163,7 @@ extension DayReport {
         if stormLosses > 0 { parts.append("the storm took \(stormLosses)") }
         if !waiting.isEmpty { parts.append("\(Item.list(waiting)) waiting at the barn") }
         if barn.fellSick > 0 { parts.append("\(barn.fellSick) animal(s) fell sick") }
+        if sprinkled > 0 { parts.append("sprinklers watered \(sprinkled)") }
         parts.append("tomorrow: \(forecast.name)")
         return parts.joined(separator: " · ")
     }
@@ -190,6 +195,8 @@ extension Offer {
         case .upgrade(let tool): "a better \(tool.name.lowercased())"
         case .animal(let species): "a \(species.name)"
         case .barnExtension: "a barn extension"
+        case .sprinkler: "a sprinkler"
+        case .greenhouse: "the greenhouse"
         }
     }
 
@@ -210,6 +217,8 @@ extension Offer {
         case .animal(.chicken): return "Chicken · an egg a day when fed"
         case .animal(.cow): return "Cow · milk a day when fed"
         case .barnExtension: return "Barn extension · room for 8 animals"
+        case .sprinkler: return "Sprinkler · waters the 8 tiles around it"
+        case .greenhouse: return "Greenhouse · any season's crop, all year"
         }
     }
 }
@@ -228,7 +237,8 @@ extension Item {
     /// The icon, most specific first (`ArtBook.firstAvailable` picks).
     var iconNames: [String] {
         switch self {
-        case .produce(let crop): ["icon-produce-\(crop.name)", "crop-ripe-\(crop.name)"]
+        case .produce(let crop), .fineProduce(let crop): ["icon-produce-\(crop.name)", "crop-ripe-\(crop.name)"]
+        case .sprinkler: ["icon-sprinkler", "sprinkler"]
         case .seeds(let crop): ["icon-seeds-\(crop.name)", "crop-seed"]
         case .egg: ["icon-egg"]
         case .milk: ["icon-milk"]
@@ -265,5 +275,17 @@ extension Weather {
         case .stormy: "icon-weather-stormy"
         case .snowy: "icon-weather-snowy"
         }
+    }
+}
+
+extension YearTally {
+    /// The lines of the year's summary.
+    var lines: [String] {
+        [
+            "Shipped \(shipped) item\(shipped == 1 ? "" : "s") for \(earned)G",
+            "Harvested \(harvested) crop\(harvested == 1 ? "" : "s"), \(fineHarvests) of them fine ★",
+            "Collected \(animalProducts) egg\(animalProducts == 1 ? "" : "s") and milk",
+            "Bought \(purchases) thing\(purchases == 1 ? "" : "s") at the stall",
+        ]
     }
 }
