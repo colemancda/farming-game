@@ -1,3 +1,7 @@
 {
-  "player": 256
+  "player": 256,
+  "chicken": 256,
+  "chick": 256,
+  "cow": 256,
+  "calf": 256
 }
