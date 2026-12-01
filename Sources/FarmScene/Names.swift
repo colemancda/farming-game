@@ -256,3 +256,14 @@ extension Item {
         return words.dropLast().joined(separator: ", ") + " and " + words.last!
     }
 }
+
+extension Weather {
+    var iconName: String {
+        switch self {
+        case .sunny: "icon-weather-sunny"
+        case .rainy: "icon-weather-rainy"
+        case .stormy: "icon-weather-stormy"
+        case .snowy: "icon-weather-snowy"
+        }
+    }
+}
