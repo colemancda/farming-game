@@ -51,7 +51,8 @@ final class HUD: SKNode {
     }
 
     func update(game: Game, hand: String) {
-        dateLabel.text = "\(game.date.text)   \(game.clock.text)   \(game.weather.name) (tomorrow: \(game.forecast.name))"
+        let festival = Festival.on(game.date).map { "   \($0.name)" } ?? ""
+        dateLabel.text = "\(game.date.text)   \(game.clock.text)   \(game.weather.name) (tomorrow: \(game.forecast.name))\(festival)"
         statusLabel.text = "\(game.player.money)G"
         let stamina = game.player.stamina
         let share = CGFloat(stamina.current) / CGFloat(stamina.maximum)
@@ -61,7 +62,8 @@ final class HUD: SKNode {
         case .tired: .yellow
         case .weary, .exhausted: .red
         }
-        handLabel.text = "In hand: \(hand)   Water: \(game.player.water)/\(Player.canCapacity)"
+        let player = game.player
+        handLabel.text = "In hand: \(hand)   Water: \(player.water)/\(player.waterCapacity)   Lumber: \(player.inventory.count(of: .lumber))"
     }
 
     /// Shows `text` for a few seconds.
