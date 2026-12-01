@@ -47,8 +47,8 @@ extension Game {
     ///    festival bonus, if any).
     /// 2. The field passes the night (`FarmMap.passNight`): growth,
     ///    withering at the season's end, weeds.
-    /// 3. The animals pass the night (`Barn.passNight`): products,
-    ///    affection, sickness. After the Midwinter Feast every animal gains
+    /// 3. The animals pass the night (`Barn.passNight`): eggs, affection,
+    ///    sickness, growing up, calves and chicks. After the Midwinter Feast every animal gains
     ///    10 affection.
     /// 4. Rest: in bed before midnight gives full stamina back, a late night
     ///    70 %, passing out only 50 %.
@@ -75,7 +75,7 @@ extension Game {
 
         let tomorrow = date.next()
         let field = farm.passNight(today: date.season, tomorrow: tomorrow.season, dice: &dice)
-        let barnNight = barn.passNight(dice: &dice)
+        let barnNight = barn.passNight(pen: farm.pen, dice: &dice)
         if today == .midwinterFeast { barn.cheer(by: 10) }
 
         let rest = passedOut ? 50 : (clock < .midnight ? 100 : 70)
