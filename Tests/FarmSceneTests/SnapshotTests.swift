@@ -1,4 +1,4 @@
-import FarmEngine
+@testable import FarmEngine
 @testable import FarmScene
 import Foundation
 import ImageIO
@@ -30,5 +30,20 @@ struct SnapshotTests {
         scene.saveURL = nil
         scene.stallMenu.show(scene.game)
         try render(scene, name: "stall-menu")
+    }
+
+    @Test func theRucksack() throws {
+        var game = Game(seed: 4)
+        game.player.inventory.add(.produce(.turnip), count: 3)
+        game.player.inventory.add(.produce(.pumpkin))
+        game.player.inventory.add(.seeds(.potato), count: 2)
+        game.player.inventory.add(.egg, count: 2)
+        game.player.inventory.add(.milk(.large))
+        game.player.inventory.add(.lumber, count: 12)
+        game.player.upgradedTools = [.hoe, .axe]
+        let scene = FarmScene(game: game)
+        scene.saveURL = nil
+        scene.rucksack.show(scene.game)
+        try render(scene, name: "rucksack")
     }
 }
