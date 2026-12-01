@@ -2,7 +2,7 @@
 ///
 /// `x` grows to the right and `y` grows downward: row 0 is the top edge of
 /// the map. Renderers flip `y` if their origin is at the bottom.
-public struct Point: Equatable, Sendable {
+public struct Point: Equatable, Sendable, Codable {
     public var x: Int
     public var y: Int
 
@@ -18,7 +18,7 @@ public struct Point: Equatable, Sendable {
 }
 
 /// The four ways the farmer (and the animals) can face and walk.
-public enum Direction: CaseIterable, Sendable {
+public enum Direction: CaseIterable, Sendable, Codable {
     case up, down, left, right
 
     public var dx: Int {
@@ -39,7 +39,7 @@ public enum Direction: CaseIterable, Sendable {
 }
 
 /// A rectangle of tiles: the field, a building's footprint, the animal pen.
-public struct Rect: Equatable, Sendable {
+public struct Rect: Equatable, Sendable, Codable {
     public var x: Int
     public var y: Int
     public var width: Int
