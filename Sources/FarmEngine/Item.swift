@@ -2,6 +2,10 @@
 public enum Item: Equatable, Sendable, Codable {
     /// A harvested crop.
     case produce(Crop)
+    /// A fine crop (★): it was watered every night it grew.
+    case fineProduce(Crop)
+    /// Bought at the stall; placed on the farm.
+    case sprinkler
     /// A packet of seeds; sows one tile.
     case seeds(Crop)
     case egg
@@ -15,9 +19,10 @@ public enum Item: Equatable, Sendable, Codable {
     public var shippingPrice: Int? {
         switch self {
         case .produce(let crop): crop.sellPrice
+        case .fineProduce(let crop): crop.sellPrice * 3 / 2
         case .egg: 50
         case .milk(let grade): grade.price
-        case .seeds, .fodder, .lumber: nil
+        case .seeds, .fodder, .lumber, .sprinkler: nil
         }
     }
 
@@ -27,7 +32,7 @@ public enum Item: Equatable, Sendable, Codable {
         case .seeds(let crop): crop.seedPrice
         case .fodder: 15
         case .lumber: 40
-        case .produce, .egg, .milk: nil
+        case .produce, .fineProduce, .egg, .milk, .sprinkler: nil
         }
     }
 }
