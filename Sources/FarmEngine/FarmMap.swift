@@ -23,6 +23,9 @@ public struct Structure: Equatable, Sendable, Codable {
         case shippingBin
         /// Faced to buy seeds and fodder, 9:00 to 17:00.
         case stall
+        /// Glass walls around a small plot where any season's crop grows
+        /// (see `FarmMap.greenhouseSite`).
+        case greenhouse
     }
 
     public let kind: Kind
@@ -44,12 +47,15 @@ public enum Tile: Equatable, Sendable, Codable {
     case path
     case fence
     case structure(Structure.Kind)
+    /// Waters the eight tiles around it every morning; the hammer picks it
+    /// back up.
+    case sprinkler
 
     /// Whether the farmer can stand on it.
     public var isWalkable: Bool {
         switch self {
         case .grass, .weeds, .soil, .path: true
-        case .stone, .stump, .water, .fence, .structure: false
+        case .stone, .stump, .water, .fence, .structure, .sprinkler: false
         }
     }
 }
@@ -59,7 +65,7 @@ public struct FarmMap: Sendable, Codable {
     public let width: Int
     public let height: Int
     public internal(set) var tiles: [Tile]
-    public let structures: [Structure]
+    public internal(set) var structures: [Structure]
     /// The only place where the soil can be tilled; it starts overgrown
     /// and weeds keep coming back to it.
     public let field: Rect
@@ -67,6 +73,38 @@ public struct FarmMap: Sendable, Codable {
     public let pen: Rect
     /// Where the farmer stands each morning, at the house's door.
     public let doorstep: Point
+    /// Saved only once it is built (older saves have no greenhouse).
+    private var builtGreenhouse: Bool?
+
+    /// Where the greenhouse goes when it is built: glass walls on the
+    /// outer ring, the door in the middle of the bottom wall, and a 3 × 3
+    /// plot inside.
+    public static let greenhouseSite = Rect(x: 17, y: 11, width: 5, height: 5)
+    public static let greenhouseDoor = Point(19, 15)
+    public static let greenhousePlot = Rect(x: 18, y: 12, width: 3, height: 3)
+
+    public var hasGreenhouse: Bool { builtGreenhouse ?? false }
+
+    /// Whether `point` is on the greenhouse's plot (once it is built).
+    public func isInGreenhouse(_ point: Point) -> Bool {
+        hasGreenhouse && Self.greenhousePlot.contains(point)
+    }
+
+    /// Puts up the greenhouse on its site.
+    mutating func buildGreenhouse() {
+        let site = Self.greenhouseSite
+        for point in site.points {
+            if point == Self.greenhouseDoor {
+                set(.path, at: point)
+            } else if site.isOnBorder(point) {
+                set(.structure(.greenhouse), at: point)
+            } else {
+                set(.soil(Soil()), at: point)
+            }
+        }
+        structures.append(Structure(kind: .greenhouse, area: site))
+        builtGreenhouse = true
+    }
 
     public func contains(_ point: Point) -> Bool {
         point.x >= 0 && point.x < width && point.y >= 0 && point.y < height
