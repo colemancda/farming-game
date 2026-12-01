@@ -1,6 +1,6 @@
 /// The four seasons. Every crop belongs to one of them, and the weather
 /// follows them.
-public enum Season: Int, CaseIterable, Sendable {
+public enum Season: Int, CaseIterable, Sendable, Codable {
     case spring, summer, fall, winter
 
     public var next: Season {
@@ -16,7 +16,7 @@ public enum Weekday: Int, CaseIterable, Sendable {
 ///
 /// A year has four seasons of `daysPerSeason` days. The first day of the
 /// game (year 1, spring 1) is a Monday.
-public struct GameDate: Equatable, Comparable, Sendable {
+public struct GameDate: Equatable, Comparable, Sendable, Codable {
     public static let daysPerSeason = 28
 
     public var year: Int
@@ -64,7 +64,7 @@ public struct GameDate: Equatable, Comparable, Sendable {
 /// keeps counting (25:30 is half past one in the morning) so that a late
 /// night still belongs to the day it started on. At 2:00 (`passOut`) the
 /// farmer falls asleep wherever they stand.
-public struct Clock: Equatable, Comparable, Sendable {
+public struct Clock: Equatable, Comparable, Sendable, Codable {
     public var minutes: Int
 
     public init(hour: Int, minute: Int = 0) {
