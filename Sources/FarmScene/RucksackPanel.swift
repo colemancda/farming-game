@@ -98,7 +98,8 @@ final class RucksackPanel: SKNode {
             let position = CGPoint(x: firstX + CGFloat(index % columns) * slot,
                                    y: itemsTop - slot / 2 - CGFloat(index / columns) * slot)
             let icon = art.firstAvailable(stack.item.iconNames)
-            content.addChild(slotNode(icon: icon, corner: "\(stack.count)", at: position))
+            let star = if case .fineProduce = stack.item { "★" } else { "" }
+            content.addChild(slotNode(icon: icon, corner: "\(star)\(stack.count)", at: position))
         }
 
         let footer = Self.label("★ upgraded   I or Esc close", size: 12, color: SKColor(white: 0.8, alpha: 1))
