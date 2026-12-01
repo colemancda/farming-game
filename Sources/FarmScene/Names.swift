@@ -120,6 +120,9 @@ extension ActionError {
         case .notAtStall: "Face the stall to buy."
         case .stallClosed: "The stall is open 9:00 to 17:00."
         case .notEnoughMoney: "Not enough money."
+        case .notEnoughLumber: "Not enough lumber. Chop stumps or buy some."
+        case .barnFull: "The barn is full."
+        case .alreadyDone: "You already have that."
         }
     }
 }
@@ -135,7 +138,8 @@ extension Event {
         case .collected(let items): "Collected \(items.count) product\(items.count == 1 ? "" : "s")."
         case .petted(let animal):
             animal.affection >= 70 ? "It looks very happy to see you." : "It enjoys that."
-        case .bought(let item, let price): "Bought \(item.name) for \(price)G."
+        case .bought(let offer, _): "Bought \(offer.name)."
+        case .newAnimal(let animal): "A new \(animal.species.name) moves into the pen."
         case .fatigue(.tired): "You're getting tired."
         case .fatigue(.weary): "You're worn out. Better rest soon."
         case .passedOut: "You passed out..."
@@ -156,5 +160,61 @@ extension DayReport {
         if barn.fellSick > 0 { parts.append("\(barn.fellSick) animal(s) fell sick") }
         parts.append("tomorrow: \(forecast.name)")
         return parts.joined(separator: " · ")
+    }
+}
+
+extension Species {
+    var name: String {
+        switch self {
+        case .chicken: "chicken"
+        case .cow: "cow"
+        }
+    }
+}
+
+extension Festival {
+    var name: String {
+        switch self {
+        case .marketDay: "Market Day: shipping pays 25% more"
+        case .pumpkinWeighIn: "Pumpkin Weigh-in: pumpkins pay triple"
+        case .midwinterFeast: "Midwinter Feast: the animals celebrate tonight"
+        }
+    }
+}
+
+extension Offer {
+    var name: String {
+        switch self {
+        case .item(let item): item == .lumber ? "a piece of lumber" : item.name
+        case .upgrade(let tool): "a better \(tool.name.lowercased())"
+        case .animal(let species): "a \(species.name)"
+        case .barnExtension: "a barn extension"
+        }
+    }
+
+    /// One line for the stall's menu.
+    var detail: String {
+        switch self {
+        case .item(.seeds(let crop)):
+            let regrow = crop.regrowDays.map { ", then every \($0) days" } ?? ""
+            return "\(crop.name.capitalized) seeds · ripe in \(crop.daysToRipen) days\(regrow) · sells \(crop.sellPrice)G"
+        case .item(.fodder): return "Fodder · one animal for one day"
+        case .item(.lumber): return "Lumber · for upgrades and building"
+        case .item(let item): return item.name.capitalized
+        case .upgrade(.hoe): return "Better hoe · 1 stamina a swing"
+        case .upgrade(.wateringCan): return "Bigger watering can · holds 40"
+        case .upgrade(.sickle): return "Wide sickle · cuts three tiles at once"
+        case .upgrade(.hammer): return "Better hammer · 1 stamina a swing"
+        case .upgrade(.axe): return "Sharp axe · stumps fall twice as fast"
+        case .animal(.chicken): return "Chicken · an egg a day when fed"
+        case .animal(.cow): return "Cow · milk a day when fed"
+        case .barnExtension: return "Barn extension · room for 8 animals"
+        }
+    }
+}
+
+extension Price {
+    var text: String {
+        lumber > 0 ? "\(money)G + \(lumber) lumber" : "\(money)G"
     }
 }
