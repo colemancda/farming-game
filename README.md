@@ -89,6 +89,13 @@ and things bought.
 | `FarmScene` | A SpriteKit scene that draws a `Game` and turns keys into actions. Owns no rules. |
 | `FarmingGameApp` | A macOS window around the scene. |
 
+### Drawing
+
+Tiles are 32 × 32 points, characters stand on their tile and may be taller
+than it, everything is drawn in front-to-back order by row, and a camera
+follows the farmer. Characters can come as sprite sheets with four-frame
+walk cycles. Details in `Sources/FarmScene/Art/README.md`.
+
 ### The engine in one page
 
 A `Game` only moves forward three ways:
