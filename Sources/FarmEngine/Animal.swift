@@ -1,4 +1,4 @@
-public enum Species: Sendable, Equatable {
+public enum Species: Sendable, Equatable, Codable {
     /// Lays an egg each morning after a day it was fed.
     case chicken
     /// Gives milk each morning after a day it was fed; the happier, the
@@ -7,7 +7,7 @@ public enum Species: Sendable, Equatable {
 }
 
 /// One animal living in the pen.
-public struct Animal: Equatable, Sendable {
+public struct Animal: Equatable, Sendable, Codable {
     public let id: Int
     public let species: Species
     public internal(set) var position: Point
@@ -34,10 +34,12 @@ public struct BarnNight: Equatable, Sendable {
 }
 
 /// The animals and what they made that is waiting to be collected.
-public struct Barn: Sendable {
+public struct Barn: Sendable, Codable {
     public internal(set) var animals: [Animal]
     /// Eggs and milk made overnight, collected at the barn.
     public internal(set) var waiting: [Item] = []
+    /// How many animals fit (see `Game.barnCapacity`).
+    public internal(set) var capacity = Game.barnCapacity.standard
 
     public init(animals: [Animal]) {
         self.animals = animals
@@ -46,6 +48,28 @@ public struct Barn: Sendable {
     public func animal(at point: Point) -> Animal? {
         for animal in animals where animal.position == point { return animal }
         return nil
+    }
+
+    /// The first tile of `pen` (row by row) with no animal on it.
+    func freeSpot(in pen: Rect) -> Point? {
+        for point in pen.points where animal(at: point) == nil { return point }
+        return nil
+    }
+
+    /// A new animal at `point`, a little shy at first (affection 20).
+    mutating func adopt(_ species: Species, at point: Point) -> Animal {
+        var id = 1
+        for animal in animals { id = max(id, animal.id + 1) }
+        let animal = Animal(id: id, species: species, position: point, affection: 20)
+        animals.append(animal)
+        return animal
+    }
+
+    /// Every animal gains `amount` affection (at most 100).
+    mutating func cheer(by amount: Int) {
+        for index in animals.indices {
+            animals[index].affection = min(100, animals[index].affection + amount)
+        }
     }
 
     /// Feeds every hungry animal one portion of fodder from `inventory`,
