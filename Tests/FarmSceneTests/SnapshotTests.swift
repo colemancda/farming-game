@@ -86,4 +86,19 @@ struct SnapshotTests {
         scene.yearPanel.show(tally)
         try render(scene, name: "greenhouse-year")
     }
+
+    @Test func thePenWithEggsYoungAndAnExpectingCow() throws {
+        var game = Game(seed: 4)
+        game.barn.capacity = 8
+        let pen = game.farm.pen
+        let cow = game.barn.animals.firstIndex { $0.species == .cow }!
+        game.barn.animals[cow].daysUntilBirth = 9
+        _ = game.barn.adopt(.chicken, at: Point(pen.x + 3, pen.y), newborn: true)
+        _ = game.barn.adopt(.cow, at: Point(pen.x + 1, pen.y + 2), newborn: true)
+        game.barn.eggs = [Point(pen.x + 1, pen.y), Point(pen.x + 2, pen.y + 2)]
+        game.barn.incubator = Incubator(daysUntilHatch: 2)
+        let scene = FarmScene(game: game)
+        scene.saveURL = nil
+        try render(scene, name: "pen-life")
+    }
 }
