@@ -10,7 +10,7 @@
 ///
 /// Nothing else changes the state, and all chance comes from one seeded
 /// `Dice`, so a game is fully determined by its seed and its inputs.
-public struct Game: Sendable {
+public struct Game: Sendable, Codable {
     public internal(set) var date: GameDate
     public internal(set) var clock: Clock
     public internal(set) var weather: Weather
@@ -47,7 +47,7 @@ public struct Game: Sendable {
             stamina: Stamina(maximum: 100),
             money: 300,
             inventory: inventory,
-            water: Player.canCapacity
+            water: 20
         )
         let pen = farm.pen
         barn = Barn(animals: [
@@ -71,7 +71,7 @@ public struct Game: Sendable {
         case .use(let tool): return try use(tool)
         case .sow(let crop): return try sow(crop)
         case .interact: return try interact()
-        case .buy(let item): return try buy(item)
+        case .buy(let offer): return try buy(offer)
         }
     }
 
