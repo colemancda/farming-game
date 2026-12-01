@@ -1,0 +1,34 @@
+import FarmEngine
+@testable import FarmScene
+import Foundation
+import ImageIO
+import SpriteKit
+import Testing
+import UniformTypeIdentifiers
+
+/// Renders the scene offscreen. With SCENE_SNAPSHOT_DIR set, the pictures
+/// are written there to look at.
+@MainActor
+@Suite("Snapshots")
+struct SnapshotTests {
+    func render(_ scene: FarmScene, name: String) throws {
+        let view = SKView(frame: CGRect(origin: .zero, size: scene.size))
+        view.presentScene(scene)
+        let texture = try #require(view.texture(from: scene))
+        let image = texture.cgImage()
+        #expect(image.width > 0)
+        if let dir = ProcessInfo.processInfo.environment["SCENE_SNAPSHOT_DIR"] {
+            let url = URL(fileURLWithPath: dir).appendingPathComponent("\(name).png")
+            let destination = try #require(CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil))
+            CGImageDestinationAddImage(destination, image, nil)
+            CGImageDestinationFinalize(destination)
+        }
+    }
+
+    @Test func theStallMenu() throws {
+        let scene = FarmScene(seed: 4)
+        scene.saveURL = nil
+        scene.stallMenu.show(scene.game)
+        try render(scene, name: "stall-menu")
+    }
+}
