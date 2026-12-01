@@ -4,6 +4,11 @@ Open Source Farming Simulator Game, written in Swift with SpriteKit.
 
 Clear an overgrown field, till it, sow, water, harvest and ship your crops;
 feed and pet your animals; watch the weather; don't stay up too late.
+Save up for better tools, more animals and a bigger barn, and time your
+shipping for the festivals.
+
+The game saves itself every morning (in `~/Library/Application Support/Farming Game/`)
+and picks up there next time. **Farm › New Farm…** (⌘N) starts over.
 
 ```
 swift run farming-game     # play (macOS)
@@ -16,16 +21,38 @@ swift test                 # the rules, as tests
 |---|---|
 | Arrows / WASD | walk |
 | Space | use what's in hand (on the tile in front) |
-| E | interact: harvest, refill the can at the pond, pet an animal, feed and collect at the barn, ship at the bin, go to bed at the house |
+| E | interact: harvest, refill the can at the pond, pet an animal, feed and collect at the barn, ship at the bin, open the stall's menu, go to bed at the house |
 | 1 – 5 | hoe, watering can, sickle, hammer, axe |
 | 6 | seeds (press again for the next kind in season) |
-| B / F | at the stall: buy a packet of the seeds in hand / a portion of fodder |
+| ↑ ↓, Enter, Esc | in the stall's menu: choose, buy, close |
+
+## What there is to buy
+
+The stall (open 9:00 to 17:00) sells:
+
+- the season's seeds, fodder and lumber;
+- tool upgrades, once each: a hoe and a hammer that cost 1 stamina a swing,
+  a watering can that holds 40, a sickle that cuts three tiles wide, an axe
+  whose blows count double;
+- chickens and cows, while the barn has room: 4 animals, or 8 after the
+  barn extension.
+
+Upgrades and the extension cost lumber as well as money. Chop stumps for it,
+or buy it.
+
+## Festivals
+
+| When | | |
+|---|---|---|
+| Every Saturday | Market Day | everything shipped that day pays 25 % more |
+| Fall 22 | Pumpkin Weigh-in | pumpkins shipped that day pay triple |
+| Winter 25 | Midwinter Feast | that night every animal gains 10 affection |
 
 ## How it is built
 
 | Module | What |
 |---|---|
-| `FarmEngine` | The rules. Plain Swift: no Foundation, no rendering, no strings. Deterministic: all chance comes from one seeded `Dice`. |
+| `FarmEngine` | The rules. Plain Swift: no Foundation, no rendering, no strings. Deterministic: all chance comes from one seeded `Dice`. `Codable`, so a game saves and loads whole. |
 | `FarmScene` | A SpriteKit scene that draws a `Game` and turns keys into actions. Owns no rules. |
 | `FarmingGameApp` | A macOS window around the scene. |
 
@@ -38,7 +65,7 @@ A `Game` only moves forward three ways:
 2. **`passTime(minutes:)`**: the clock. The day starts at 6:00, evening
    darkens the farm from 17:00, and at 2:00 the farmer passes out.
 3. **`sleep()`**: the night, in this order:
-   1. the shipping bin pays;
+   1. the shipping bin pays (with the day's festival bonus);
    2. the field: watered crops in season grow a day, crops of a season that
       just ended wither, dry empty soil may go back to grass, weeds sprout;
    3. the animals: fed ones make eggs or milk and like you more, hungry
@@ -49,8 +76,8 @@ A `Game` only moves forward three ways:
    6. rain waters all the soil, and a storm may wash young crops away.
 
 Read the files in this order: `Game.swift`, `Action.swift`,
-`Game+Work.swift`, `Game+Night.swift`, then `FarmMap+Night.swift`,
-`Animal.swift`, `Crop.swift`. The tests in `Tests/FarmEngineTests` state
+`Game+Work.swift`, `Game+Stall.swift`, `Game+Night.swift`, then `FarmMap+Night.swift`,
+`Animal.swift`, `Crop.swift`, `Festival.swift`. The tests in `Tests/FarmEngineTests` state
 the same rules as examples.
 
 ## Art
