@@ -13,6 +13,9 @@ public enum Action: Equatable, Sendable {
     /// can at the pond, pet an animal, feed the animals and collect at the
     /// barn, ship at the bin, go to bed at the house.
     case interact
+    /// Put down a sprinkler on the tile in front: soil with no crop on it,
+    /// or grass in the field.
+    case place(Item)
     /// Buy something at the stall (facing it, 9:00 to 17:00); see
     /// `Game.offers` and `Game.price(of:)`.
     case buy(Offer)
@@ -55,6 +58,9 @@ public enum Event: Equatable, Sendable {
     case chopped(Point)
     case sowed(Crop, at: Point)
     case harvested(Crop, at: Point)
+    /// A fine (★) harvest: watered every night it grew.
+    case harvestedFine(Crop, at: Point)
+    case placed(Item, at: Point)
     case refilledCan
     case received(Item, count: Int)
     case shipped(items: Int, worth: Int)
