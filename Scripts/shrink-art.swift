@@ -1,7 +1,8 @@
 // Shrinks large source pictures (ArtSource/) to the game's pixel art.
 //
 //   SIZE=16 swift Scripts/shrink-art.swift ArtSource Sources/FarmScene/Art preview.png name...
-// Each <name>.png becomes a SIZE x SIZE sprite (16 by default):
+// Each <name>.png becomes a SIZE x SIZE sprite (16 by default; FULL=1 and
+// CROP below change how the source is framed):
 //   - sprites with transparency: cropped to what is opaque, fitted into a
 //     15x15 box, centered, resting on the bottom;
 //   - opaque images (a ground tile): the middle of the image, whole tile;
@@ -52,6 +53,14 @@ func hasTransparency(_ img: CGImage) -> Bool {
 }
 
 let target = Int(ProcessInfo.processInfo.environment["SIZE"] ?? "16")!
+/// FULL=1: the whole square, never cropped (ground tiles, pond edges,
+/// weather overlays laid over the ground).
+let full = ProcessInfo.processInfo.environment["FULL"] == "1"
+/// INSET (with FULL): the share of the square kept, trimming a frame some
+/// pictures come with (1 keeps everything).
+let inset = CGFloat(Double(ProcessInfo.processInfo.environment["INSET"] ?? "1")!)
+/// CROP: for opaque pictures, the share of the middle that is kept (0.5).
+let middle = CGFloat(Double(ProcessInfo.processInfo.environment["CROP"] ?? "0.5")!)
 
 /// Downscales by taking, for each output pixel, the most common color of
 /// the source pixels it covers (colors grouped to 5 bits a channel), so flat
@@ -97,13 +106,18 @@ func modeScale(_ img: CGImage, from rect: CGRect, into box: CGRect, canvas: Int)
 
 func pixelate(_ img: CGImage) -> CGImage {
     let n = CGFloat(target)
+    if full {
+        let side = CGFloat(min(img.width, img.height)) * inset
+        let square = CGRect(x: (CGFloat(img.width) - side) / 2, y: (CGFloat(img.height) - side) / 2, width: side, height: side)
+        return modeScale(img, from: square, into: CGRect(x: 0, y: 0, width: n, height: n), canvas: target)
+    }
     if hasTransparency(img), let box = opaqueBounds(img) {
         let fit = n - 1
         let scale = fit / max(box.width, box.height)
         let w = (box.width * scale).rounded(), h = (box.height * scale).rounded()
         return modeScale(img, from: box, into: CGRect(x: ((n - w) / 2).rounded(.down), y: 0, width: w, height: h), canvas: target)
     }
-    let side = CGFloat(min(img.width, img.height)) * 0.5
+    let side = CGFloat(min(img.width, img.height)) * middle
     let mid = CGRect(x: (CGFloat(img.width) - side) / 2, y: (CGFloat(img.height) - side) / 2, width: side, height: side)
     return modeScale(img, from: mid, into: CGRect(x: 0, y: 0, width: n, height: n), canvas: target)
 }
