@@ -6,6 +6,8 @@ enum Hand: Equatable {
     case tool(Tool)
     case seeds(Crop)
     case sprinkler
+    case milkPail
+    case egg
 }
 
 /// Draws a `Game` and turns the keyboard into actions.
@@ -35,6 +37,8 @@ public final class FarmScene: SKScene {
     private lazy var weatherLayer = WeatherLayer(size: CGSize(width: CGFloat(game.farm.width) * Self.tileSize,
                                                               height: CGFloat(game.farm.height) * Self.tileSize))
     private var walkStep = 0
+    private var eggNodes: [SKSpriteNode] = []
+    private let incubatorNode = SKSpriteNode()
     private var nextAnimalIdle: TimeInterval = 0
     private var overlayNames: [String?] = []
     private lazy var player = Actor(texture: art.texture("player-down"), size: Self.tileSize)
@@ -114,6 +118,12 @@ public final class FarmScene: SKScene {
         player.node.zPosition = 4
         world.addChild(player.node)
         player.idle(amount: 0.03, period: 1.8)
+
+        incubatorNode.size = CGSize(width: Self.tileSize, height: Self.tileSize)
+        incubatorNode.position = scenePosition(of: Point(22, 3))
+        incubatorNode.zPosition = 2
+        incubatorNode.isHidden = true
+        world.addChild(incubatorNode)
 
         weatherLayer.zPosition = 9
         world.addChild(weatherLayer)
@@ -282,7 +292,40 @@ public final class FarmScene: SKScene {
         }
     }
 
+    /// Eggs on the pen's floor, and the incubator beside the barn.
+    private func redrawBarnThings() {
+        let eggs = game.barn.eggs
+        while eggNodes.count < eggs.count {
+            let node = SKSpriteNode(texture: art.texture("icon-egg"))
+            node.size = CGSize(width: Self.tileSize * 0.55, height: Self.tileSize * 0.55)
+            node.zPosition = 2
+            world.addChild(node)
+            eggNodes.append(node)
+        }
+        for (index, node) in eggNodes.enumerated() {
+            node.isHidden = index >= eggs.count
+            if index < eggs.count {
+                let center = scenePosition(of: eggs[index])
+                node.position = CGPoint(x: center.x, y: center.y - Self.tileSize * 0.2)
+            }
+        }
+        if let incubator = game.barn.incubator {
+            incubatorNode.isHidden = false
+            incubatorNode.texture = art.texture("incubator")
+            if incubator.isEmpty {
+                incubatorNode.removeAction(forKey: "glow")
+                incubatorNode.alpha = 1
+            } else if incubatorNode.action(forKey: "glow") == nil {
+                incubatorNode.run(.repeatForever(.sequence([.fadeAlpha(to: 0.7, duration: 0.7),
+                                                            .fadeAlpha(to: 1, duration: 0.7)])), withKey: "glow")
+            }
+        } else {
+            incubatorNode.isHidden = true
+        }
+    }
+
     private func redrawActors(animated: Bool) {
+        redrawBarnThings()
         let facingName = Self.playerArtName(game.player.facing)
         player.rest = art.texture(facingName)
         let target = scenePosition(of: game.player.position)
@@ -305,15 +348,20 @@ public final class FarmScene: SKScene {
                 animals[animal.id] = actor
             }
             let species = animal.species == .cow ? "cow" : "chicken"
+            // Chicks have their own picture; a calf is a cow drawn smaller.
+            let young = !animal.isGrown
+            let youngArt = animal.species == .chicken && art.firstAvailable(["chick", ""]) == "chick"
+            actor.body.setScale(young ? (youngArt ? 0.7 : 0.65) : 1)
+            actor.showHeart(animal.isExpecting)
             // A sick animal has its own picture if there is one, else it
             // looks grey.
             let sick = "\(species)-sick"
             let hasSickArt = art.firstAvailable([sick, ""]) == sick
-            actor.rest = art.texture(animal.isSick && hasSickArt ? sick : species)
+            actor.rest = art.texture(young && youngArt ? "chick" : animal.isSick && hasSickArt ? sick : species)
             actor.body.color = SKColor(white: 0.55, alpha: 1)
             actor.body.colorBlendFactor = animal.isSick && !hasSickArt ? 0.55 : 0
             let target = scenePosition(of: animal.position)
-            if animated, !animal.isSick, actor.node.position != target {
+            if animated, !animal.isSick, !young, actor.node.position != target {
                 let walk = "\(species)-walk"
                 if art.firstAvailable([walk, ""]) == walk { actor.pose(art.texture(walk), for: 0.22) }
             }
@@ -324,7 +372,7 @@ public final class FarmScene: SKScene {
 
     /// Now and then a healthy animal pecks or grazes for a moment.
     private func idleAnimal() {
-        guard let animal = game.barn.animals.filter({ !$0.isSick }).randomElement(),
+        guard let animal = game.barn.animals.filter({ !$0.isSick && $0.isGrown }).randomElement(),
               let actor = animals[animal.id], !actor.isPosing else { return }
         let name = animal.species == .cow ? "cow-graze" : "chicken-peck"
         guard art.firstAvailable([name, ""]) == name else { return }
@@ -385,6 +433,14 @@ public final class FarmScene: SKScene {
                            tileSize: Self.tileSize, in: world)
         case .petted(let animal):
             Effects.heart(above: scenePosition(of: animal.position), in: world)
+        case .milked(let cow, _):
+            Effects.pickUp(art.texture("icon-milk"), from: scenePosition(of: cow.position),
+                           to: scenePosition(of: game.player.position), tileSize: Self.tileSize, in: world)
+        case .pickedUpEgg(let point):
+            Effects.pickUp(art.texture("icon-egg"), from: scenePosition(of: point),
+                           to: scenePosition(of: game.player.position), tileSize: Self.tileSize, in: world)
+        case .expecting(let cow):
+            Effects.heart(above: scenePosition(of: cow.position), in: world)
         default:
             break
         }
@@ -411,6 +467,10 @@ public final class FarmScene: SKScene {
         case .harvested: ("harvest", 0.8)
         case .harvestedFine: ("pet", 0.8)
         case .placed: ("sow", 0.8)
+        case .milked: ("refill", 0.7)
+        case .pickedUpEgg: ("harvest", 0.7)
+        case .incubating: ("sow", 0.7)
+        case .expecting: ("new-animal", 0.7)
         case .refilledCan: ("refill", 0.7)
         case .shipped, .bought: ("coins", 0.8)
         case .fedAnimals, .collected: ("collect", 0.7)
@@ -427,6 +487,8 @@ public final class FarmScene: SKScene {
         case .tool(let tool): art.texture(tool.iconName)
         case .seeds(let crop): art.texture(art.firstAvailable(Item.seeds(crop).iconNames))
         case .sprinkler: art.texture(art.firstAvailable(Item.sprinkler.iconNames))
+        case .milkPail: art.texture(art.firstAvailable(Item.milkPail.iconNames))
+        case .egg: art.texture("icon-egg")
         }
     }
 
@@ -435,6 +497,8 @@ public final class FarmScene: SKScene {
         case .tool(let tool): tool.name
         case .seeds(let crop): "\(crop.name) seeds ×\(game.player.inventory.count(of: .seeds(crop)))"
         case .sprinkler: "Sprinkler ×\(game.player.inventory.count(of: .sprinkler))"
+        case .milkPail: game.player.inventory.count(of: .milkPail) > 0 ? "Milk pail" : "Milk pail (none)"
+        case .egg: "Egg ×\(game.player.inventory.count(of: .egg)) (for the incubator)"
         }
     }
 
@@ -473,6 +537,8 @@ public final class FarmScene: SKScene {
         case .tool(let tool): perform(.use(tool))
         case .seeds(let crop): perform(.sow(crop))
         case .sprinkler: perform(.place(.sprinkler))
+        case .milkPail: perform(.milk)
+        case .egg: perform(.incubate)
         }
     }
 
@@ -630,6 +696,12 @@ public final class FarmScene: SKScene {
             case "6": nextSeeds()
             case "7":
                 hand = .sprinkler
+                hud.update(game: game, hand: handText, handIcon: handIcon)
+            case "8":
+                hand = .milkPail
+                hud.update(game: game, hand: handText, handIcon: handIcon)
+            case "9":
+                hand = .egg
                 hud.update(game: game, hand: handText, handIcon: handIcon)
             default: super.keyDown(with: event)
             }
