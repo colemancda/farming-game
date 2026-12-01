@@ -5,7 +5,7 @@
 /// falling sick — is rolled on one `Dice` owned by the `Game`. A game started
 /// from the same seed and given the same actions always plays out the same
 /// way, which is what makes the tests (and replays) possible.
-public struct Dice: Sendable, RandomNumberGenerator {
+public struct Dice: Sendable, Codable, RandomNumberGenerator {
     public private(set) var state: UInt64
 
     public init(seed: UInt64) {
