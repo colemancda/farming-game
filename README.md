@@ -80,6 +80,12 @@ Read the files in this order: `Game.swift`, `Action.swift`,
 `Animal.swift`, `Crop.swift`, `Festival.swift`. The tests in `Tests/FarmEngineTests` state
 the same rules as examples.
 
+## Sound
+
+Music and sound effects come from Kenney's audio packs (CC0), converted to
+`.m4a` by `Scripts/import-kenney-sounds.sh` into `Sources/FarmScene/Sounds/`.
+Turn music or effects off in the **Sound** menu; the game remembers.
+
 ## Art
 
 The game draws simple shapes until real pictures exist: drop PNGs into
