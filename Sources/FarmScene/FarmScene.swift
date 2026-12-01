@@ -24,6 +24,8 @@ enum Hand: Equatable {
 @MainActor
 public final class FarmScene: SKScene {
     public static let tileSize: CGFloat = 32
+    /// How much of the farm the camera shows, in tiles.
+    public static let view = (columns: 18, rows: 12)
 
     public private(set) var game: Game
     /// Real seconds for one minute on the game's clock.
@@ -31,6 +33,8 @@ public final class FarmScene: SKScene {
 
     private let art: ArtBook
     private let world = SKNode()
+    /// Follows the farmer; the HUD and the menus ride on it.
+    private let cameraNode = SKCameraNode()
     private var groundNodes: [SKSpriteNode] = []
     private var overlayNodes: [SKSpriteNode] = []
     private var groundNames: [String] = []    // name|rotation, to redraw only what changed
@@ -66,16 +70,19 @@ public final class FarmScene: SKScene {
         self.game = game
         let art = ArtBook()
         self.art = art
+        Actor.pointSize = { [art] texture, tile in art.pointSize(of: texture, tile: tile) }
         let ts = Self.tileSize
         let mapSize = CGSize(width: CGFloat(game.farm.width) * ts, height: CGFloat(game.farm.height) * ts)
-        hud = HUD(width: mapSize.width, art: art)
-        stallMenu = StallMenu(width: mapSize.width * 0.8)
-        super.init(size: CGSize(width: mapSize.width, height: mapSize.height + HUD.height))
+        let viewWidth = CGFloat(Self.view.columns) * ts
+        hud = HUD(width: viewWidth, art: art)
+        stallMenu = StallMenu(width: viewWidth * 0.92)
+        super.init(size: CGSize(width: viewWidth, height: CGFloat(Self.view.rows) * ts + HUD.height))
         scaleMode = .aspectFit
         anchorPoint = .zero
         backgroundColor = .black
         build(mapSize: mapSize)
         redraw()
+        followCamera(immediately: true)
         hud.flash("\(game.date.text). Welcome back.", seconds: 4)
     }
 
@@ -96,9 +103,12 @@ public final class FarmScene: SKScene {
             groundNodes.append(ground)
             groundNames.append("")
 
+            // Things on the ground stand on the tile's bottom edge and are
+            // sorted by row, so tall ones overlap the tile behind them.
             let overlay = SKSpriteNode(texture: nil, size: ground.size)
-            overlay.position = ground.position
-            overlay.zPosition = 1
+            overlay.anchorPoint = CGPoint(x: 0.5, y: 0)
+            overlay.position = CGPoint(x: ground.position.x, y: ground.position.y - Self.tileSize / 2)
+            overlay.zPosition = depth(row: point.y)
             world.addChild(overlay)
             overlayNodes.append(overlay)
             overlayNames.append(nil)
@@ -112,41 +122,77 @@ public final class FarmScene: SKScene {
             node.anchorPoint = .zero
             node.position = CGPoint(x: CGFloat(area.x) * Self.tileSize,
                                     y: CGFloat(farm.height - area.y - area.height) * Self.tileSize)
-            node.zPosition = 2
+            node.zPosition = depth(row: area.y + area.height - 1)
             world.addChild(node)
         }
-        player.node.zPosition = 4
         world.addChild(player.node)
         player.idle(amount: 0.03, period: 1.8)
 
         incubatorNode.size = CGSize(width: Self.tileSize, height: Self.tileSize)
         incubatorNode.position = scenePosition(of: Point(22, 3))
-        incubatorNode.zPosition = 2
+        incubatorNode.zPosition = depth(row: 3)
         incubatorNode.isHidden = true
         world.addChild(incubatorNode)
 
-        weatherLayer.zPosition = 9
+        weatherLayer.zPosition = 1000
         world.addChild(weatherLayer)
 
         shade.anchorPoint = .zero
         shade.size = mapSize
-        shade.zPosition = 10
+        shade.zPosition = 1001
         shade.alpha = 0
         world.addChild(shade)
 
-        stallMenu.position = CGPoint(x: mapSize.width / 2, y: mapSize.height - 40)
-        stallMenu.zPosition = 30
-        addChild(stallMenu)
-        rucksack.position = CGPoint(x: mapSize.width / 2, y: mapSize.height - 60)
-        rucksack.zPosition = 30
-        addChild(rucksack)
-        yearPanel.position = CGPoint(x: mapSize.width / 2, y: mapSize.height - 120)
-        yearPanel.zPosition = 31
-        addChild(yearPanel)
+        addChild(cameraNode)
+        camera = cameraNode
+        let top = size.height / 2 - HUD.height
+        stallMenu.position = CGPoint(x: 0, y: top - 12)
+        stallMenu.zPosition = 2030
+        cameraNode.addChild(stallMenu)
+        rucksack.position = CGPoint(x: 0, y: top - 24)
+        rucksack.zPosition = 2030
+        cameraNode.addChild(rucksack)
+        yearPanel.position = CGPoint(x: 0, y: top - 50)
+        yearPanel.zPosition = 2031
+        cameraNode.addChild(yearPanel)
 
-        hud.position = CGPoint(x: 0, y: mapSize.height)
-        hud.zPosition = 20
-        addChild(hud)
+        hud.position = CGPoint(x: -size.width / 2, y: top)
+        hud.zPosition = 2020
+        cameraNode.addChild(hud)
+    }
+
+    /// Draw order for row `row` of the map: lower rows (nearer the bottom
+    /// of the screen) in front. Actors draw just in front of their row.
+    private func depth(row: Int) -> CGFloat {
+        10 + CGFloat(row) * 2
+    }
+
+    /// The part of the farm the camera shows (below the HUD), in the world's
+    /// coordinates.
+    var visibleRect: CGRect {
+        CGRect(x: cameraNode.position.x - size.width / 2, y: cameraNode.position.y - size.height / 2,
+               width: size.width, height: size.height)
+    }
+
+    /// Keeps the farmer in the middle of the view, without showing past the
+    /// farm's edges.
+    private func followCamera(immediately: Bool) {
+        let mapWidth = CGFloat(game.farm.width) * Self.tileSize
+        let mapHeight = CGFloat(game.farm.height) * Self.tileSize
+        let farmer = player.node.position
+        func clamp(_ value: CGFloat, _ low: CGFloat, _ high: CGFloat) -> CGFloat {
+            high < low ? (low + high) / 2 : min(max(value, low), high)
+        }
+        let target = CGPoint(
+            x: clamp(farmer.x, size.width / 2, mapWidth - size.width / 2),
+            y: clamp(farmer.y + HUD.height / 2, size.height / 2, mapHeight - size.height / 2 + HUD.height)
+        )
+        if immediately {
+            cameraNode.position = target
+        } else {
+            cameraNode.position = CGPoint(x: cameraNode.position.x + (target.x - cameraNode.position.x) * 0.2,
+                                          y: cameraNode.position.y + (target.y - cameraNode.position.y) * 0.2)
+        }
     }
 
     private static func artName(_ kind: Structure.Kind) -> String {
@@ -184,8 +230,15 @@ public final class FarmScene: SKScene {
             }
             if overlayNames[index] != overlay {
                 overlayNames[index] = overlay
-                overlayNodes[index].texture = overlay.map { art.texture($0) }
-                overlayNodes[index].isHidden = overlay == nil
+                let node = overlayNodes[index]
+                node.isHidden = overlay == nil
+                if let overlay {
+                    let texture = art.texture(overlay)
+                    node.texture = texture
+                    let pixels = texture.size()
+                    _ = pixels
+                    node.size = art.pointSize(of: texture, tile: Self.tileSize)
+                }
             }
         }
         redrawActors(animated: false)
@@ -298,7 +351,6 @@ public final class FarmScene: SKScene {
         while eggNodes.count < eggs.count {
             let node = SKSpriteNode(texture: art.texture("icon-egg"))
             node.size = CGSize(width: Self.tileSize * 0.55, height: Self.tileSize * 0.55)
-            node.zPosition = 2
             world.addChild(node)
             eggNodes.append(node)
         }
@@ -307,6 +359,7 @@ public final class FarmScene: SKScene {
             if index < eggs.count {
                 let center = scenePosition(of: eggs[index])
                 node.position = CGPoint(x: center.x, y: center.y - Self.tileSize * 0.2)
+                node.zPosition = depth(row: eggs[index].y) + 0.5
             }
         }
         if let incubator = game.barn.incubator {
@@ -330,10 +383,17 @@ public final class FarmScene: SKScene {
         player.rest = art.texture(facingName)
         let target = scenePosition(of: game.player.position)
         if animated, player.node.position != target {
-            walkStep += 1
-            let frame = "\(facingName)-walk-\(walkStep % 2 + 1)"
-            if art.firstAvailable([frame, ""]) == frame { player.pose(art.texture(frame), for: 0.16) }
+            // Up to four walk frames: with four, each step shows two of
+            // them, so two steps make a whole cycle.
+            let walk = (1...4).map { "\(facingName)-walk-\($0)" }.filter { art.firstAvailable([$0, ""]) == $0 }
+            if !walk.isEmpty {
+                walkStep += 1
+                let perStep = walk.count >= 4 ? 2 : 1
+                let start = (walkStep * perStep) % walk.count
+                player.play((0..<perStep).map { art.texture(walk[(start + $0) % walk.count]) }, over: Actor.stepDuration)
+            }
         }
+        player.node.zPosition = depth(row: game.player.position.y) + 1
         player.step(to: target, animated: animated)
         for animal in game.barn.animals {
             let actor: Actor
@@ -341,7 +401,6 @@ public final class FarmScene: SKScene {
                 actor = existing
             } else {
                 actor = Actor(texture: art.texture(animal.species == .cow ? "cow" : "chicken"), size: Self.tileSize)
-                actor.node.zPosition = 3
                 actor.node.position = scenePosition(of: animal.position)
                 world.addChild(actor.node)
                 actor.idle(amount: animal.species == .cow ? 0.03 : 0.06, period: animal.species == .cow ? 2.2 : 1.0)
@@ -362,9 +421,10 @@ public final class FarmScene: SKScene {
             actor.body.colorBlendFactor = animal.isSick && !hasSickArt ? 0.55 : 0
             let target = scenePosition(of: animal.position)
             if animated, !animal.isSick, !young, actor.node.position != target {
-                let walk = "\(species)-walk"
-                if art.firstAvailable([walk, ""]) == walk { actor.pose(art.texture(walk), for: 0.22) }
+                let walk = ["\(species)-walk", "\(species)-walk-2"].filter { art.firstAvailable([$0, ""]) == $0 }
+                actor.play(walk.map { art.texture($0) }, over: Actor.stepDuration * 1.4)
             }
+            actor.node.zPosition = depth(row: animal.position.y) + 1
             // Kenney's animals face right: they turn to face where they go.
             actor.step(to: target, animated: animated, flips: true, hop: animal.species == .chicken ? 4 : 1.5)
         }
@@ -509,11 +569,16 @@ public final class FarmScene: SKScene {
         do throws(ActionError) {
             let events = try game.perform(action)
             if case .use(let tool) = action {
-                let work = "\(Self.playerArtName(game.player.facing))-work"
-                if art.firstAvailable([work, ""]) == work { player.pose(art.texture(work), for: 0.2) }
+                let base = "\(Self.playerArtName(game.player.facing))-work"
+                let work = [base, base + "-2"].filter { art.firstAvailable([$0, ""]) == $0 }
+                player.play(work.map { art.texture($0) }, over: 0.26)
                 sound.play(Self.soundName(tool), volume: 0.7)
-                Effects.swing(art.texture(tool.iconName), from: origin, facing: game.player.facing,
-                              tileSize: Self.tileSize, in: world)
+                // The working frames show the farmer holding a tool; the
+                // tool's picture swings beside him only when there are none.
+                if work.isEmpty {
+                    Effects.swing(art.texture(tool.iconName), from: origin, facing: game.player.facing,
+                                  tileSize: Self.tileSize, in: world)
+                }
             }
             let tool: Tool? = if case .use(let tool) = action { tool } else { nil }
             for event in events {
@@ -580,6 +645,7 @@ public final class FarmScene: SKScene {
 
     public override func update(_ currentTime: TimeInterval) {
         defer { lastUpdate = currentTime }
+        followCamera(immediately: false)
         guard let last = lastUpdate, !stallMenu.isOpen, !rucksack.isOpen, !yearPanel.isOpen else { return }
         timeBank += min(currentTime - last, 0.25)
         var minutes = 0
