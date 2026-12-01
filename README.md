@@ -25,6 +25,8 @@ swift test                 # the rules, as tests
 | 1 – 5 | hoe, watering can, sickle, hammer, axe |
 | 6 | seeds (press again for the next kind in season) |
 | 7 | sprinklers (Space puts one down on empty soil or field grass; the hammer picks it back up) |
+| 8 | the milk pail (Space milks the cow in front, once a day) |
+| 9 | eggs (Space, facing the barn, puts one in the incubator) |
 | I | the rucksack: your tools (★ upgraded) and everything you carry |
 | ↑ ↓, Enter, Esc | in the stall's menu: choose, buy, close |
 
@@ -38,6 +40,7 @@ The stall (open 9:00 to 17:00) sells:
   whose blows count double;
 - chickens and cows, while the barn has room: 4 animals, or 8 after the
   barn extension;
+- a milk pail (if you've lost yours), the incubator and vet visits;
 - sprinklers: each one waters the 8 tiles around it every morning;
 - the greenhouse: glass walls below the pen around a 3 × 3 plot where any
   season's crop grows, even in winter, and never withers when the season
@@ -46,6 +49,21 @@ The stall (open 9:00 to 17:00) sells:
 
 Upgrades and the extension cost lumber as well as money. Chop stumps for it,
 or buy it.
+
+## Animals
+
+- **Eggs:** a fed hen lays her egg on the pen's floor overnight. Pick it up
+  with E; an egg left there until the next night goes bad.
+- **Milk:** a grown, healthy cow gives milk once a day with the milk pail
+  (you start with one); the happier she is, the bigger the milk. A cow
+  that isn't milked is a little less happy the next morning.
+- **Chicks:** the incubator (bought at the stall, set beside the barn)
+  hatches an egg in 3 days. A chick grows into a laying hen after 7 fed
+  days.
+- **Calves:** a vet visit (bought at the stall) gives the happiest grown
+  cow with affection 60 or more a calf, 14 days later. She gives no milk
+  meanwhile. A calf grows into a cow after 14 fed days.
+- Newborns need room in the barn; if it's full, they wait for it.
 
 ## Fine crops and the year
 
@@ -85,8 +103,10 @@ A `Game` only moves forward three ways:
       a dry night costs a crop its chance to ripen fine, crops of a season
       that just ended wither (not in the greenhouse), dry empty soil may go
       back to grass, weeds sprout;
-   3. the animals: fed ones make eggs or milk and like you more, hungry
-      ones sulk and may fall sick;
+   3. the animals: old eggs go bad, fed hens lay new ones on the floor,
+      fed animals like you more and the young grow, hungry ones sulk and
+      may fall sick, unmilked cows are a little less happy, calves are
+      born and the incubator hatches;
    4. rest: full stamina after bed before midnight, 70 % after a late
       night, 50 % after passing out;
    5. the calendar turns and the forecast becomes today's weather;
