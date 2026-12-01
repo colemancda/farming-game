@@ -46,9 +46,11 @@ struct FarmingTests {
         }
         #expect(soil.planting?.isRipe == true)
 
+        // Watered every night (by hand or by rain), so it ripens fine.
         let events = try game.perform(.interact)
-        #expect(events == [.harvested(.turnip, at: spot)])
-        #expect(game.player.inventory.count(of: .produce(.turnip)) == 1)
+        #expect(events == [.harvestedFine(.turnip, at: spot)])
+        #expect(game.player.inventory.count(of: .fineProduce(.turnip)) == 1)
+        let price = try #require(Item.fineProduce(.turnip).shippingPrice)
 
         // Ship it from in front of the bin; it is paid the next morning.
         game.player.position = Point(7, 4)
@@ -56,8 +58,8 @@ struct FarmingTests {
         try game.perform(.interact)
         let money = game.player.money
         let report = game.sleep()
-        #expect(report.earnings == Crop.turnip.sellPrice)
-        #expect(game.player.money == money + Crop.turnip.sellPrice)
+        #expect(report.earnings == price)
+        #expect(game.player.money == money + price)
     }
 
     @Test func dryCropsWaitButDoNotDie() throws {
