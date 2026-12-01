@@ -26,11 +26,15 @@ public final class FarmScene: SKScene {
     /// Real seconds for one minute on the game's clock.
     public var secondsPerGameMinute: TimeInterval = 0.4
 
-    private let art = ArtBook()
+    private let art: ArtBook
     private let world = SKNode()
     private var groundNodes: [SKSpriteNode] = []
     private var overlayNodes: [SKSpriteNode] = []
-    private var groundNames: [String] = []
+    private var groundNames: [String] = []    // name|rotation, to redraw only what changed
+    private lazy var weatherLayer = WeatherLayer(size: CGSize(width: CGFloat(game.farm.width) * Self.tileSize,
+                                                              height: CGFloat(game.farm.height) * Self.tileSize))
+    private var walkStep = 0
+    private var nextAnimalIdle: TimeInterval = 0
     private var overlayNames: [String?] = []
     private lazy var player = Actor(texture: art.texture("player-down"), size: Self.tileSize)
     private var animals: [Int: Actor] = [:]
@@ -54,9 +58,11 @@ public final class FarmScene: SKScene {
     /// Goes on with `game` (a saved one, usually).
     public init(game: Game) {
         self.game = game
+        let art = ArtBook()
+        self.art = art
         let ts = Self.tileSize
         let mapSize = CGSize(width: CGFloat(game.farm.width) * ts, height: CGFloat(game.farm.height) * ts)
-        hud = HUD(width: mapSize.width)
+        hud = HUD(width: mapSize.width, art: art)
         stallMenu = StallMenu(width: mapSize.width * 0.8)
         super.init(size: CGSize(width: mapSize.width, height: mapSize.height + HUD.height))
         scaleMode = .aspectFit
@@ -105,6 +111,9 @@ public final class FarmScene: SKScene {
         world.addChild(player.node)
         player.idle(amount: 0.03, period: 1.8)
 
+        weatherLayer.zPosition = 9
+        world.addChild(weatherLayer)
+
         shade.anchorPoint = .zero
         shade.size = mapSize
         shade.zPosition = 10
@@ -144,10 +153,16 @@ public final class FarmScene: SKScene {
     private func redraw() {
         let farm = game.farm
         for index in farm.tiles.indices {
-            let (ground, overlay) = artNames(at: Point(index % farm.width, index / farm.width))
-            if groundNames[index] != ground {
-                groundNames[index] = ground
-                groundNodes[index].texture = art.texture(ground)
+            let point = Point(index % farm.width, index / farm.width)
+            let (ground, overlay) = artNames(at: point)
+            let rotation = groundRotation(at: point)
+            let key = "\(ground)|\(rotation)"
+            if groundNames[index] != key {
+                groundNames[index] = key
+                let node = groundNodes[index]
+                node.texture = art.texture(ground)
+                node.zRotation = rotation
+                shimmer(node, ground)
             }
             if overlayNames[index] != overlay {
                 overlayNames[index] = overlay
@@ -156,22 +171,69 @@ public final class FarmScene: SKScene {
             }
         }
         redrawActors(animated: false)
+        weatherLayer.show(game.weather)
         updateLight()
         hud.update(game: game, hand: handText, handIcon: handIcon)
     }
 
     private func artNames(at point: Point) -> (ground: String, overlay: String?) {
         switch game.farm.tile(at: point)! {
-        case .grass, .structure: ("grass", nil)
-        case .weeds: ("grass", "weeds")
-        case .stone: ("grass", "stone")
-        case .stump: ("grass", "stump")
-        case .fence: ("grass", art.firstAvailable([fenceArtName(at: point), "fence"]))
+        case .grass, .structure: (grassName, nil)
+        case .weeds: (grassName, "weeds")
+        case .stone: (grassName, "stone")
+        case .stump: (grassName, "stump")
+        case .fence: (grassName, art.firstAvailable([fenceArtName(at: point), "fence"]))
         case .path: ("path", nil)
-        case .water: ("water", nil)
+        case .water:
+            switch pondBanks(at: point).count {
+            case 0: ("water", art.firstAvailable(["water-lily", ""]).isEmpty ? nil : "water-lily")
+            case 1: (art.firstAvailable(["water-edge", "water"]), nil)
+            default: (art.firstAvailable(["water-corner", "water"]), nil)
+            }
         case .soil(let soil):
             (soil.isWatered ? "soil-wet" : "soil-dry", soil.planting.map(cropArtName))
         }
+    }
+
+    /// The grass of the season: golden in fall, snowy in winter.
+    private var grassName: String {
+        switch game.date.season {
+        case .fall: art.firstAvailable(["grass-fall", "grass"])
+        case .winter: art.firstAvailable(["grass-winter", "grass"])
+        case .spring, .summer: "grass"
+        }
+    }
+
+    /// The sides of a pond tile that touch land.
+    private func pondBanks(at point: Point) -> [Direction] {
+        Direction.allCases.filter { direction in
+            if case .water? = game.farm.tile(at: point.moved(direction)) { return false }
+            return true
+        }
+    }
+
+    /// Pond edge pictures are drawn with the bank on top (corners: top and
+    /// left); they are turned to face the land.
+    private func groundRotation(at point: Point) -> CGFloat {
+        guard case .water? = game.farm.tile(at: point) else { return 0 }
+        let banks = Set(pondBanks(at: point).map { "\($0)" })
+        switch banks {
+        case ["up"], ["up", "left"]: return 0
+        case ["left"], ["down", "left"]: return .pi / 2
+        case ["down"], ["down", "right"]: return .pi
+        case ["right"], ["up", "right"]: return -.pi / 2
+        default: return 0
+        }
+    }
+
+    /// Water and its edges swap between two frames so the pond shimmers.
+    private func shimmer(_ node: SKSpriteNode, _ ground: String) {
+        node.removeAction(forKey: "shimmer")
+        let second = ground == "water" ? "water-2" : ground == "water-edge" ? "water-edge-2" : nil
+        guard let second, art.firstAvailable([second, ""]) == second else { return }
+        let frames = [art.texture(ground), art.texture(second)]
+        node.run(.sequence([.wait(forDuration: .random(in: 0...0.8)),
+                            .repeatForever(.animate(with: frames, timePerFrame: 0.8))]), withKey: "shimmer")
     }
 
     /// Crops use their own picture for a stage when there is one, the
@@ -211,8 +273,15 @@ public final class FarmScene: SKScene {
     }
 
     private func redrawActors(animated: Bool) {
-        player.body.texture = art.texture(Self.playerArtName(game.player.facing))
-        player.step(to: scenePosition(of: game.player.position), animated: animated)
+        let facingName = Self.playerArtName(game.player.facing)
+        player.rest = art.texture(facingName)
+        let target = scenePosition(of: game.player.position)
+        if animated, player.node.position != target {
+            walkStep += 1
+            let frame = "\(facingName)-walk-\(walkStep % 2 + 1)"
+            if art.firstAvailable([frame, ""]) == frame { player.pose(art.texture(frame), for: 0.16) }
+        }
+        player.step(to: target, animated: animated)
         for animal in game.barn.animals {
             let actor: Actor
             if let existing = animals[animal.id] {
@@ -225,10 +294,31 @@ public final class FarmScene: SKScene {
                 actor.idle(amount: animal.species == .cow ? 0.03 : 0.06, period: animal.species == .cow ? 2.2 : 1.0)
                 animals[animal.id] = actor
             }
+            let species = animal.species == .cow ? "cow" : "chicken"
+            // A sick animal has its own picture if there is one, else it
+            // looks grey.
+            let sick = "\(species)-sick"
+            let hasSickArt = art.firstAvailable([sick, ""]) == sick
+            actor.rest = art.texture(animal.isSick && hasSickArt ? sick : species)
+            actor.body.color = SKColor(white: 0.55, alpha: 1)
+            actor.body.colorBlendFactor = animal.isSick && !hasSickArt ? 0.55 : 0
+            let target = scenePosition(of: animal.position)
+            if animated, !animal.isSick, actor.node.position != target {
+                let walk = "\(species)-walk"
+                if art.firstAvailable([walk, ""]) == walk { actor.pose(art.texture(walk), for: 0.22) }
+            }
             // Kenney's animals face right: they turn to face where they go.
-            actor.step(to: scenePosition(of: animal.position), animated: animated, flips: true,
-                       hop: animal.species == .chicken ? 4 : 1.5)
+            actor.step(to: target, animated: animated, flips: true, hop: animal.species == .chicken ? 4 : 1.5)
         }
+    }
+
+    /// Now and then a healthy animal pecks or grazes for a moment.
+    private func idleAnimal() {
+        guard let animal = game.barn.animals.filter({ !$0.isSick }).randomElement(),
+              let actor = animals[animal.id], !actor.isPosing else { return }
+        let name = animal.species == .cow ? "cow-graze" : "chicken-peck"
+        guard art.firstAvailable([name, ""]) == name else { return }
+        actor.pose(art.texture(name), for: animal.species == .cow ? 1.4 : 0.5)
     }
 
     private static func playerArtName(_ facing: Direction) -> String {
@@ -341,6 +431,8 @@ public final class FarmScene: SKScene {
         do throws(ActionError) {
             let events = try game.perform(action)
             if case .use(let tool) = action {
+                let work = "\(Self.playerArtName(game.player.facing))-work"
+                if art.firstAvailable([work, ""]) == work { player.pose(art.texture(work), for: 0.2) }
                 sound.play(Self.soundName(tool), volume: 0.7)
                 Effects.swing(art.texture(tool.iconName), from: origin, facing: game.player.facing,
                               tileSize: Self.tileSize, in: world)
@@ -409,6 +501,10 @@ public final class FarmScene: SKScene {
         while timeBank >= secondsPerGameMinute {
             timeBank -= secondsPerGameMinute
             minutes += 1
+        }
+        if currentTime >= nextAnimalIdle {
+            nextAnimalIdle = currentTime + .random(in: 1.5...3.5)
+            idleAnimal()
         }
         guard minutes > 0 else { return }
         for event in game.passTime(minutes: minutes) {
