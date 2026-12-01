@@ -34,6 +34,9 @@ pictures are made by the game itself when there is no file: `grass-winter`
 | `player-<dir>-work` | the swing of a tool (none: the standing picture) | 1 × 1 |
 | `chicken-walk`, `chicken-peck`, `cow-walk`, `cow-graze` | animal poses | 1 × 1 |
 | `chicken-sick`, `cow-sick` | a sick animal (none: the animal turns grey) | 1 × 1 |
+| `chick` | a chick, drawn smaller (a calf is the cow drawn smaller) | 1 × 1 |
+| `incubator` | beside the barn once bought | 1 × 1 |
+| `icon-milk-pail` | the milk pail | 1 × 1 |
 | `grass-fall`, `grass-winter` | the season's grass | 1 × 1 |
 | `water-2`, `water-edge`, `water-edge-2`, `water-corner` | the pond: shimmer frames and banks (drawn with the bank on top, turned by the game) | 1 × 1 |
 | `water-lily` | on the middle of the pond | 1 × 1 |
