@@ -4,31 +4,67 @@ import SpriteKit
 /// Something that walks the farm: a holder node that moves from tile to tile
 /// and, inside it, the sprite that hops, bobs and turns. Keeping them apart
 /// lets a step and a hop run at once without fighting over the position.
+///
+/// The holder sits at the middle of its tile; the sprite stands on the
+/// tile's bottom edge, one tile wide and as tall as its picture says — so
+/// a 32 × 64 sprite is two tiles tall and overlaps the tile behind it.
 @MainActor
 final class Actor {
     let node = SKNode()
     let body: SKSpriteNode
+    private let tile: CGFloat
+    /// Sizes a picture in points (the scene's `ArtBook.pointSize`); by
+    /// default, one tile wide at its own proportions.
+    static var pointSize: (SKTexture, CGFloat) -> CGSize = { texture, tile in
+        let pixels = texture.size()
+        return CGSize(width: tile, height: pixels.width > 0 ? tile * pixels.height / pixels.width : tile)
+    }
+    /// Where the feet are, in the holder's coordinates.
+    private var ground: CGFloat { -tile / 2 }
 
     /// The picture between poses (standing, facing some way; sick).
     var rest: SKTexture {
-        didSet { if body.action(forKey: "pose") == nil { body.texture = rest } }
+        didSet { if !isPosing { show(rest) } }
     }
 
     init(texture: SKTexture, size: CGFloat) {
-        body = SKSpriteNode(texture: texture, size: CGSize(width: size, height: size))
+        tile = size
+        body = SKSpriteNode(texture: texture)
+        body.anchorPoint = CGPoint(x: 0.5, y: 0)
         rest = texture
         node.addChild(body)
+        body.position = CGPoint(x: 0, y: -size / 2)
+        show(texture)
     }
 
-    /// Shows `texture` for `duration` (a step, a swing, a peck), then the
-    /// rest picture again.
-    func pose(_ texture: SKTexture, for duration: TimeInterval) {
-        body.removeAction(forKey: "pose")
+    /// Shows a picture at its size in the game (see `ArtBook.pointSize`).
+    private func show(_ texture: SKTexture) {
         body.texture = texture
-        body.run(.sequence([.wait(forDuration: duration), .run { [weak self] in
+        body.size = Actor.pointSize(texture, tile)
+    }
+
+    /// Shows `texture` for `duration` (a swing, a peck), then the rest
+    /// picture again.
+    func pose(_ texture: SKTexture, for duration: TimeInterval) {
+        play([texture], over: duration)
+    }
+
+    /// Plays `frames` evenly over `duration` (a walk cycle), then the rest
+    /// picture again.
+    func play(_ frames: [SKTexture], over duration: TimeInterval) {
+        guard !frames.isEmpty else { return }
+        body.removeAction(forKey: "pose")
+        var steps: [SKAction] = []
+        let each = duration / Double(frames.count)
+        for frame in frames {
+            steps.append(.run { [weak self] in self?.show(frame) })
+            steps.append(.wait(forDuration: each))
+        }
+        steps.append(.run { [weak self] in
             guard let self else { return }
-            self.body.texture = self.rest
-        }]), withKey: "pose")
+            self.show(self.rest)
+        })
+        body.run(.sequence(steps), withKey: "pose")
     }
 
     var isPosing: Bool { body.action(forKey: "pose") != nil }
@@ -42,7 +78,7 @@ final class Actor {
             heart.fontName = "Menlo-Bold"
             heart.fontSize = 11
             heart.fontColor = SKColor(red: 0.95, green: 0.35, blue: 0.5, alpha: 1)
-            heart.position = CGPoint(x: 0, y: body.size.height / 2 + 1)
+            heart.position = CGPoint(x: 0, y: ground + body.size.height + 1)
             heart.run(.repeatForever(.sequence([.moveBy(x: 0, y: 2, duration: 0.6), .moveBy(x: 0, y: -2, duration: 0.6)])))
             node.addChild(heart)
             self.heart = heart
@@ -73,14 +109,16 @@ final class Actor {
             node.position = position
             return
         }
-        let duration = 0.14
-        node.run(.move(to: position, duration: duration), withKey: "move")
-        let rise = SKAction.moveTo(y: hop, duration: duration / 2)
-        let fall = SKAction.moveTo(y: 0, duration: duration / 2)
+        node.run(.move(to: position, duration: Actor.stepDuration), withKey: "move")
+        let rise = SKAction.moveTo(y: ground + hop, duration: Actor.stepDuration / 2)
+        let fall = SKAction.moveTo(y: ground, duration: Actor.stepDuration / 2)
         rise.timingMode = .easeOut
         fall.timingMode = .easeIn
         body.run(.sequence([rise, fall]), withKey: "hop")
     }
+
+    /// How long a step from one tile to the next takes.
+    static let stepDuration: TimeInterval = 0.16
 }
 
 /// Short effects drawn over the farm.
@@ -92,7 +130,7 @@ enum Effects {
         let tool = SKSpriteNode(texture: texture, size: CGSize(width: tileSize * 0.8, height: tileSize * 0.8))
         let offset = tileSize * 0.45
         tool.position = CGPoint(x: origin.x + CGFloat(facing.dx) * offset, y: origin.y - CGFloat(facing.dy) * offset + 6)
-        tool.zPosition = 6
+        tool.zPosition = 600
         // Drawn with the head up and right; left swings are mirrored.
         let mirrored = facing == .left
         tool.xScale = mirrored ? -1 : 1
@@ -110,7 +148,7 @@ enum Effects {
         for _ in 0..<count {
             let bit = SKSpriteNode(color: color, size: CGSize(width: 3, height: 3))
             bit.position = CGPoint(x: center.x + .random(in: -4...4), y: center.y + .random(in: -4...4))
-            bit.zPosition = 6
+            bit.zPosition = 600
             parent.addChild(bit)
             let dx = CGFloat.random(in: -14...14)
             let up = SKAction.moveBy(x: dx / 2, y: .random(in: 6...12), duration: 0.12)
@@ -125,7 +163,7 @@ enum Effects {
     static func pickUp(_ texture: SKTexture, from start: CGPoint, to end: CGPoint, tileSize: CGFloat, in parent: SKNode) {
         let item = SKSpriteNode(texture: texture, size: CGSize(width: tileSize * 0.75, height: tileSize * 0.75))
         item.position = start
-        item.zPosition = 7
+        item.zPosition = 700
         parent.addChild(item)
         let rise = SKAction.moveBy(x: 0, y: tileSize * 0.6, duration: 0.18)
         rise.timingMode = .easeOut
@@ -141,7 +179,7 @@ enum Effects {
         heart.fontSize = 14
         heart.fontColor = SKColor(red: 0.95, green: 0.3, blue: 0.4, alpha: 1)
         heart.position = CGPoint(x: point.x, y: point.y + 12)
-        heart.zPosition = 7
+        heart.zPosition = 700
         parent.addChild(heart)
         heart.run(.sequence([.group([.moveBy(x: 0, y: 16, duration: 0.6), .fadeOut(withDuration: 0.6)]), .removeFromParent()]))
     }
