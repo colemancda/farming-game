@@ -142,6 +142,7 @@ struct FestivalTests {
         game.date = GameDate(season: .winter, day: 25)
         for index in game.barn.animals.indices {
             game.barn.animals[index].isFed = true
+            game.barn.animals[index].wasMilked = true     // an unmilked cow would lose 2
             game.barn.animals[index].affection = 50
         }
         game.sleep()
