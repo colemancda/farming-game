@@ -4,7 +4,7 @@
 /// its own season. When the season changes, every crop of the old season
 /// withers. Some crops are picked once; others (`regrowDays`) keep
 /// fruiting a few days after each harvest.
-public enum Crop: Int, CaseIterable, Sendable {
+public enum Crop: Int, CaseIterable, Sendable, Codable {
     // spring
     case turnip, potato, strawberry
     // summer
@@ -82,7 +82,7 @@ public enum GrowthStage: Sendable, Equatable {
 }
 
 /// A crop sown on one tile of soil.
-public struct Planting: Equatable, Sendable {
+public struct Planting: Equatable, Sendable, Codable {
     public let crop: Crop
     /// Watered nights so far (towards `crop.daysToRipen`).
     public internal(set) var daysGrown: Int = 0
