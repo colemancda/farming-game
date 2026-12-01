@@ -28,7 +28,7 @@ extension Game {
         guard let tile = farm.tile(at: target) else { throw .nothingHappens }
         var events: [Event]
         switch (tool, tile) {
-        case (.hoe, .grass) where farm.field.contains(target):
+        case (.hoe, .grass) where farm.field.contains(target) || farm.isInGreenhouse(target):
             farm.set(.soil(Soil()), at: target)
             events = [.tilled(target)]
         case (.hoe, .soil(let soil)), (.sickle, .soil(let soil)):
@@ -53,6 +53,10 @@ extension Game {
         case (.hammer, .stone):
             farm.set(.grass, at: target)
             events = [.cleared(target)]
+        case (.hammer, .sprinkler):
+            farm.set(.soil(Soil()), at: target)
+            player.inventory.add(.sprinkler)
+            events = [.cleared(target), .received(.sprinkler, count: 1)]
         case (.axe, .stump(let hitsLeft)):
             let blow = player.isUpgraded(.axe) ? 2 : 1
             if hitsLeft > blow {
@@ -99,7 +103,7 @@ extension Game {
         guard case .soil(var soil)? = farm.tile(at: target), soil.planting == nil else {
             throw .nothingHappens
         }
-        guard crop.season == date.season else { throw .outOfSeason }
+        guard crop.season == date.season || farm.isInGreenhouse(target) else { throw .outOfSeason }
         guard player.inventory.remove(.seeds(crop)) else { throw .noSeeds }
         soil.planting = Planting(crop: crop)
         farm.set(.soil(soil), at: target)
@@ -115,10 +119,13 @@ extension Game {
         switch tile {
         case .soil(var soil):
             guard var planting = soil.planting, planting.isRipe else { throw .nothingHappens }
+            let fine = planting.isFine
             soil.planting = planting.harvest() ? planting : nil
             farm.set(.soil(soil), at: target)
-            player.inventory.add(.produce(planting.crop))
-            return [.harvested(planting.crop, at: target)]
+            player.inventory.add(fine ? .fineProduce(planting.crop) : .produce(planting.crop))
+            year.harvested += 1
+            if fine { year.fineHarvests += 1 }
+            return [fine ? .harvestedFine(planting.crop, at: target) : .harvested(planting.crop, at: target)]
         case .water:
             guard player.water < player.waterCapacity else { throw .nothingHappens }
             player.water = player.waterCapacity
@@ -136,12 +143,14 @@ extension Game {
                 items += stack.count
                 worth += (stack.item.shippingPrice ?? 0) * stack.count
             }
+            year.shipped += items
             return [.shipped(items: items, worth: worth)]
         case .structure(.barn):
             let hungry = barn.animals.contains { !$0.isFed }
             let fed = barn.feed(from: &player.inventory)
             let collected = barn.collect()
             for item in collected { player.inventory.add(item) }
+            year.animalProducts += collected.count
             var events: [Event] = []
             if fed > 0 { events.append(.fedAnimals(fed)) }
             if !collected.isEmpty { events.append(.collected(collected)) }
@@ -150,6 +159,24 @@ extension Game {
         default:
             throw .nothingHappens
         }
+    }
+
+    /// A sprinkler from the rucksack onto the tile in front: empty soil, or
+    /// grass in the field or the greenhouse plot.
+    mutating func place(_ item: Item) throws(ActionError) -> [Event] {
+        guard item == .sprinkler else { throw .nothingHappens }
+        let target = player.target
+        switch farm.tile(at: target) {
+        case .soil(let soil)? where soil.planting == nil:
+            break
+        case .grass? where farm.field.contains(target) || farm.isInGreenhouse(target):
+            break
+        default:
+            throw .blocked
+        }
+        guard player.inventory.remove(.sprinkler) else { throw .nothingHappens }
+        farm.set(.sprinkler, at: target)
+        return [.placed(.sprinkler, at: target)]
     }
 
     /// Spends stamina; at zero the farmer passes out and the day is over.
