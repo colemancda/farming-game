@@ -12,11 +12,18 @@ final class HUD: SKNode {
     private let handLabel = HUD.label()
     private let messageLabel = HUD.label()
     private let handIcon = SKSpriteNode(color: .clear, size: CGSize(width: 20, height: 20))
+    private let weatherLabel = HUD.label()
+    private let festivalLabel = HUD.label()
+    private let todayIcon = SKSpriteNode(color: .clear, size: CGSize(width: 18, height: 18))
+    private let tomorrowIcon = SKSpriteNode(color: .clear, size: CGSize(width: 18, height: 18))
+    private let coinIcon = SKSpriteNode(color: .clear, size: CGSize(width: 16, height: 16))
+    private let art: ArtBook
     private let staminaBack = SKSpriteNode(color: SKColor(white: 0.2, alpha: 1), size: CGSize(width: 120, height: 10))
     private let staminaBar = SKSpriteNode(color: .green, size: CGSize(width: 120, height: 10))
     private var messageGeneration = 0
 
-    init(width: CGFloat) {
+    init(width: CGFloat, art: ArtBook) {
+        self.art = art
         super.init()
         let background = SKSpriteNode(color: SKColor(red: 0.22, green: 0.16, blue: 0.1, alpha: 0.95),
                                       size: CGSize(width: width, height: HUD.height))
@@ -31,7 +38,10 @@ final class HUD: SKNode {
         addChild(handIcon)
         messageLabel.position = CGPoint(x: 10, y: 8)
         messageLabel.fontColor = SKColor(red: 1, green: 0.9, blue: 0.55, alpha: 1)
-        for label in [dateLabel, statusLabel, handLabel, messageLabel] { addChild(label) }
+        festivalLabel.fontColor = SKColor(red: 1, green: 0.8, blue: 0.5, alpha: 1)
+        for label in [dateLabel, statusLabel, handLabel, messageLabel, weatherLabel, festivalLabel] { addChild(label) }
+        for icon in [todayIcon, tomorrowIcon, coinIcon] { addChild(icon) }
+        coinIcon.texture = art.texture("icon-coin")
 
         staminaBack.anchorPoint = CGPoint(x: 0, y: 0.5)
         staminaBar.anchorPoint = CGPoint(x: 0, y: 0.5)
@@ -56,9 +66,18 @@ final class HUD: SKNode {
     func update(game: Game, hand: String, handIcon icon: SKTexture? = nil) {
         handIcon.texture = icon
         handIcon.isHidden = icon == nil
-        let festival = Festival.on(game.date).map { "   \($0.name)" } ?? ""
-        dateLabel.text = "\(game.date.text)   \(game.clock.text)   \(game.weather.name) (tomorrow: \(game.forecast.name))\(festival)"
+        // date · time · [today] weather · tomorrow [icon] · festival
+        dateLabel.text = "\(game.date.text)   \(game.clock.text)"
+        todayIcon.texture = art.texture(game.weather.iconName)
+        todayIcon.position = CGPoint(x: dateLabel.frame.maxX + 22, y: 49)
+        weatherLabel.text = "\(game.weather.name) · tomorrow"
+        weatherLabel.position = CGPoint(x: todayIcon.position.x + 14, y: 44)
+        tomorrowIcon.texture = art.texture(game.forecast.iconName)
+        tomorrowIcon.position = CGPoint(x: weatherLabel.frame.maxX + 14, y: 49)
+        festivalLabel.text = Festival.on(game.date)?.name ?? ""
+        festivalLabel.position = CGPoint(x: tomorrowIcon.position.x + 18, y: 44)
         statusLabel.text = "\(game.player.money)G"
+        coinIcon.position = CGPoint(x: statusLabel.frame.minX - 12, y: 49)
         let stamina = game.player.stamina
         let share = CGFloat(stamina.current) / CGFloat(stamina.maximum)
         staminaBar.size.width = 120 * share
