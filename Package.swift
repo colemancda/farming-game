@@ -30,5 +30,9 @@ let package = Package(
             name: "FarmEngineTests",
             dependencies: ["FarmEngine"]
         ),
+        .testTarget(
+            name: "FarmSceneTests",
+            dependencies: ["FarmScene", "FarmEngine"]
+        ),
     ]
 )
