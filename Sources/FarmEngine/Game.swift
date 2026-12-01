@@ -28,6 +28,14 @@ public struct Game: Sendable, Codable {
     public static let stallHours = 9..<17
 
     var dice: Dice
+    /// This year's tally; saved under its own key so older saves load.
+    private var storedYear: YearTally?
+
+    /// What the farm has done since the year began (see `YearTally`).
+    public internal(set) var year: YearTally {
+        get { storedYear ?? YearTally() }
+        set { storedYear = newValue }
+    }
 
     public init(seed: UInt64) {
         var dice = Dice(seed: seed)
@@ -72,6 +80,7 @@ public struct Game: Sendable, Codable {
         case .sow(let crop): return try sow(crop)
         case .interact: return try interact()
         case .buy(let offer): return try buy(offer)
+        case .place(let item): return try place(item)
         }
     }
 
