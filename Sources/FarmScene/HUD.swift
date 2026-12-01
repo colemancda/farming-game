@@ -31,7 +31,7 @@ final class HUD: SKNode {
         addChild(background)
 
         dateLabel.position = CGPoint(x: 10, y: 44)
-        statusLabel.position = CGPoint(x: width - 140, y: 44)
+        statusLabel.position = CGPoint(x: width - 140, y: 26)
         statusLabel.horizontalAlignmentMode = .right
         handLabel.position = CGPoint(x: 34, y: 26)
         handIcon.position = CGPoint(x: 18, y: 31)
@@ -45,7 +45,7 @@ final class HUD: SKNode {
 
         staminaBack.anchorPoint = CGPoint(x: 0, y: 0.5)
         staminaBar.anchorPoint = CGPoint(x: 0, y: 0.5)
-        staminaBack.position = CGPoint(x: width - 130, y: 49)
+        staminaBack.position = CGPoint(x: width - 130, y: 31)
         staminaBar.position = staminaBack.position
         addChild(staminaBack)
         addChild(staminaBar)
@@ -77,7 +77,7 @@ final class HUD: SKNode {
         festivalLabel.text = Festival.on(game.date)?.name ?? ""
         festivalLabel.position = CGPoint(x: tomorrowIcon.position.x + 18, y: 44)
         statusLabel.text = "\(game.player.money)G"
-        coinIcon.position = CGPoint(x: statusLabel.frame.minX - 12, y: 49)
+        coinIcon.position = CGPoint(x: statusLabel.frame.minX - 12, y: 31)
         let stamina = game.player.stamina
         let share = CGFloat(stamina.current) / CGFloat(stamina.maximum)
         staminaBar.size.width = 120 * share
