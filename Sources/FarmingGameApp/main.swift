@@ -12,6 +12,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = makeMenu()
+        if let icon = FarmScene.appIcon {
+            NSApp.applicationIconImage = NSImage(cgImage: icon, size: NSSize(width: 512, height: 512))
+        }
         let scene = SaveStore.load().map { FarmScene(game: $0) } ?? Self.newFarm()
         let size = CGSize(width: scene.size.width * 1.5, height: scene.size.height * 1.5)
         let view = SKView(frame: CGRect(origin: .zero, size: size))
