@@ -115,6 +115,11 @@ extension Game {
         if barn.animal(at: target) != nil, let animal = barn.pet(at: target) {
             return [.petted(animal)]
         }
+        if barn.pickUpEgg(at: target) {
+            player.inventory.add(.egg)
+            year.animalProducts += 1
+            return [.pickedUpEgg(at: target)]
+        }
         guard let tile = farm.tile(at: target) else { throw .nothingHappens }
         switch tile {
         case .soil(var soil):
@@ -177,6 +182,26 @@ extension Game {
         guard player.inventory.remove(.sprinkler) else { throw .nothingHappens }
         farm.set(.sprinkler, at: target)
         return [.placed(.sprinkler, at: target)]
+    }
+
+    /// Milks the cow in front with the pail.
+    mutating func milk() throws(ActionError) -> [Event] {
+        guard player.inventory.count(of: .milkPail) > 0 else { throw .noMilkPail }
+        let target = player.target
+        guard let cow = barn.animal(at: target), let milk = barn.milk(at: target) else { throw .noMilk }
+        player.inventory.add(milk)
+        year.animalProducts += 1
+        return [.milked(cow, milk)]
+    }
+
+    /// An egg from the rucksack into the empty incubator, facing the barn.
+    mutating func incubate() throws(ActionError) -> [Event] {
+        guard case .structure(.barn)? = farm.tile(at: player.target) else { throw .nothingHappens }
+        guard let incubator = barn.incubator else { throw .noIncubator }
+        guard incubator.isEmpty else { throw .incubatorBusy }
+        guard player.inventory.remove(.egg) else { throw .noEggs }
+        barn.incubator?.daysUntilHatch = Barn.incubationDays
+        return [.incubating]
     }
 
     /// Spends stamina; at zero the farmer passes out and the day is over.
